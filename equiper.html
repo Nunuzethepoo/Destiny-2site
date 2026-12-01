@@ -882,7 +882,7 @@
 
     async function actualiserDonneesBungie() {
       const profil = await appelerBungie(
-        "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206,304"
+        "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
       );
       personnages = profil.characters.data || personnages;
       loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
@@ -1068,6 +1068,33 @@
       };
     }
 
+    async function chargerStatsPiecesLoadout(pieces) {
+      const aLire = (pieces || []).filter(function (piece) {
+        return !Array.isArray(piece.stats) || piece.stats.length !== STATS_BUILD.length;
+      });
+      let prochaine = 0;
+      async function worker() {
+        while (prochaine < aLire.length) {
+          const piece = aLire[prochaine++];
+          try {
+            const reponse = await appelerBungie(
+              "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId +
+              "/Item/" + piece.idInstance + "/?components=304"
+            );
+            const composant = reponse.stats && reponse.stats.data ||
+              reponse.itemComponents && reponse.itemComponents.stats && reponse.itemComponents.stats.data;
+            const valeurs = composant && composant.stats || {};
+            if (Object.keys(valeurs).length) {
+              piece.stats = STATS_BUILD.map(function (hash) {
+                return valeurs[hash] ? Number(valeurs[hash].value) || 0 : 0;
+              });
+            }
+          } catch (erreur) {}
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(4, aLire.length) }, worker));
+    }
+
     async function enregistrerLoadoutDansVigie(loadout, index, id, personnage, nomParDefaut) {
       const sauvegardeExistante = sets.findIndex(function (set) {
         return set.sourceGameLoadout &&
@@ -1100,6 +1127,7 @@
         return null;
       }
 
+      await chargerStatsPiecesLoadout(pieces);
       const nom = nomSaisi.trim() || nomParDefaut || "Build Destiny 2";
       const doctrine = await chargerDoctrineLoadout(loadout);
       const artefact = copierArtefactPersonnage(id);
@@ -1576,6 +1604,7 @@
     }
 
     async function charger() {
+      afficherSets();
       if (!jeton) {
         statut.textContent = "Tu n'es pas connecté : repasse par la page de connexion.";
         return;
@@ -1595,7 +1624,7 @@
           }) || memberships.destinyMemberships[0];
 
         const profil = await appelerBungie(
-          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206,304"
+          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
         );
         personnages = profil.characters.data;
         loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
