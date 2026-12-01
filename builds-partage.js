@@ -777,6 +777,20 @@
     const sectionPartage = document.getElementById("buildPartage");
     const listeBuilds = document.getElementById("buildsLocaux");
     const message = document.getElementById("partageMessage");
+    let buildDepuisEquiper = null;
+    let buildDepuisEquiperAjoute = false;
+    let erreurBuildDepuisEquiper = null;
+    try {
+      const enAttente = sessionStorage.getItem("vigieBuildPartageDepuisEquiperV1");
+      if (enAttente) {
+        sessionStorage.removeItem("vigieBuildPartageDepuisEquiperV1");
+        buildDepuisEquiper = JSON.parse(enAttente);
+        if (!buildDepuisEquiper || typeof buildDepuisEquiper !== "object") throw new Error("Le build sélectionné est invalide.");
+        buildDepuisEquiperAjoute = ajouterBuildPartage(buildDepuisEquiper);
+      }
+    } catch (erreur) {
+      erreurBuildDepuisEquiper = erreur.message || "Le build n’a pas pu être transmis.";
+    }
     const lien = new URLSearchParams(location.hash.replace(/^#/, "")).get("b");
     let buildLie = null;
     if (lien) {
@@ -794,6 +808,18 @@
     const buildsLocauxBruts = lireBuildsLocaux();
     const buildsLocaux = buildsLocauxBruts.map(preparerBuild);
     await chargerNomsFrancais(buildsPartages.map(function (item) { return item.build; }).concat(buildsLocaux));
+
+    if (buildDepuisEquiper) {
+      const nom = buildDepuisEquiper.nom || buildDepuisEquiper.name || "Ce build";
+      message.hidden = false;
+      message.textContent = buildDepuisEquiperAjoute
+        ? "« " + nom + " » a été ajouté à « Mes builds partagés ». Tu peux ouvrir sa fiche et copier son lien depuis sa carte."
+        : "« " + nom + " » est déjà dans « Mes builds partagés ». Tu peux ouvrir sa fiche et copier son lien depuis sa carte.";
+      document.getElementById("partageIntro").textContent = "Le build choisi dans Équiper est maintenant dans ta liste de builds partagés.";
+    } else if (erreurBuildDepuisEquiper) {
+      message.hidden = false;
+      message.textContent = erreurBuildDepuisEquiper;
+    }
 
     if (buildLie) {
       sectionPartage.appendChild(rendreBuild(buildLie, { shareButton: true, preview: true }));
