@@ -146,6 +146,9 @@
     const boutonActualiserLoadoutsJeu = document.getElementById("actualiserLoadoutsJeu");
 
     const CLASSES = { 0: "Titan", 1: "Chasseur", 2: "Arcaniste" };
+    const BUCKET_DOCTRINE = 328539;
+    const STATS_BUILD = [2996146975, 392767087, 1943323491, 1735777505, 144602215, 4244567218];
+    const NOMS_STATS_BUILD = ["Armes", "Santé", "Classe", "Grenade", "Super", "Mêlée"];
     const ARMURES = [
       { bucket: 3448274439, nom: "Casque" },
       { bucket: 3551918588, nom: "Gants" },
@@ -167,6 +170,8 @@
     let definitionsObjetsManifeste = {};
     let definitionsNomsLoadout = {};
     let definitionsArtefacts = {};
+    let definitionsCompletesLoadout = {};
+    let definitionsCategoriesLoadout = {};
     let manifesteDestiny = null;
     const sets = JSON.parse(localStorage.getItem("setsArmures")) || [];
 
@@ -465,7 +470,11 @@
 
         const inferieur = document.createElement("div");
         inferieur.className = "loadout-lower";
-        inferieur.append(creerPanneauStats(set), creerPanneauDoctrine(set), creerPanneauArtefact(set.artefact));
+        inferieur.append(
+          creerPanneauStats(set),
+          creerPanneauDoctrine(set),
+          creerPanneauArtefact(set.artefact, set.sourceGameLoadout ? "Artefact actif du personnage" : undefined)
+        );
         bloc.appendChild(inferieur);
 
         const bouton = document.createElement("button");
@@ -598,6 +607,12 @@
         grille.appendChild(aide);
       }
       panneau.appendChild(grille);
+      if (set.statsNote) {
+        const noteStats = document.createElement("p");
+        noteStats.className = "set-details";
+        noteStats.textContent = set.statsNote;
+        panneau.appendChild(noteStats);
+      }
       if (set.bonus && set.bonus.perkNames && set.bonus.perkNames.length) {
         const bonus = document.createElement("p");
         bonus.className = "bonus-line";
@@ -867,7 +882,7 @@
 
     async function actualiserDonneesBungie() {
       const profil = await appelerBungie(
-        "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
+        "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206,304"
       );
       personnages = profil.characters.data || personnages;
       loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
@@ -877,19 +892,183 @@
       afficherLoadoutsJeu();
     }
 
-    function trouverItemEtReferenceLoadout(loadout, emplacement) {
+    function trouverReferenceLoadoutParBucket(loadout, bucketHash) {
       for (const reference of loadout.items || []) {
         const objet = objetsDisponibles.find(function (candidat) {
           return String(candidat.idInstance) === String(reference.itemInstanceId);
         });
-        if (objet && Number(objet.bucketHash) === Number(emplacement.bucket)) {
+        if (objet && Number(objet.bucketHash) === Number(bucketHash)) {
           return { objet: objet, reference: reference };
         }
       }
       return null;
     }
 
-    function enregistrerLoadoutDansVigie(loadout, index, id, personnage, nomParDefaut) {
+    function trouverItemEtReferenceLoadout(loadout, emplacement) {
+      return trouverReferenceLoadoutParBucket(loadout, emplacement.bucket);
+    }
+
+    function typeAptitudeLoadout(valeur) {
+      const texte = String(valeur || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+        .toLowerCase().replace(/[_-]+/g, " ");
+      if (texte.indexOf("aspect") !== -1) return "aspect";
+      if (texte.indexOf("fragment") !== -1) return "fragment";
+      if (texte.indexOf("grenade") !== -1) return "grenade";
+      if (texte.indexOf("melee") !== -1 || texte.indexOf("corps a corps") !== -1) return "melee";
+      if (texte.indexOf("class abil") !== -1 || texte.indexOf("capacite de classe") !== -1 ||
+          texte.indexOf("competence de classe") !== -1 || texte.indexOf("aptitude de classe") !== -1) return "classAbility";
+      return "";
+    }
+
+    function labelAptitudeLoadout(type) {
+      return {
+        aspect: "Aspect",
+        fragment: "Fragment",
+        grenade: "Grenade",
+        melee: "Corps à corps",
+        classAbility: "Capacité de classe"
+      }[type] || "Aptitude";
+    }
+
+    async function chargerDefinitionCompleteLoadout(hash) {
+      const cle = cleHash(hash);
+      if (!cle) return null;
+      if (definitionsCompletesLoadout[cle]) return definitionsCompletesLoadout[cle];
+      try {
+        const definition = await appelerBungie("/Destiny2/Manifest/DestinyInventoryItemDefinition/" + cle + "/?lc=fr");
+        definitionsCompletesLoadout[cle] = definition;
+        return definition;
+      } catch (erreur) {
+        return definitionsObjetsManifeste[cle] || null;
+      }
+    }
+
+    async function chargerDefinitionsCompletesLoadout(hashes) {
+      const uniques = Array.from(new Set((hashes || []).map(cleHash).filter(Boolean)))
+        .filter(function (hash) {
+          return !definitionsCompletesLoadout[hash] && !definitionsObjetsManifeste[hash];
+        });
+      let prochain = 0;
+      async function worker() {
+        while (prochain < uniques.length) {
+          const hash = uniques[prochain++];
+          try {
+            const definition = await appelerBungie("/Destiny2/Manifest/DestinyInventoryItemDefinition/" + hash + "/?lc=fr");
+            definitionsCompletesLoadout[hash] = definition;
+          } catch (erreur) {}
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(4, uniques.length) }, worker));
+    }
+
+    async function chargerCategorieSocketLoadout(hash) {
+      const cle = cleHash(hash);
+      if (!cle) return null;
+      if (Object.prototype.hasOwnProperty.call(definitionsCategoriesLoadout, cle)) return definitionsCategoriesLoadout[cle];
+      let definition = null;
+      try {
+        definition = await appelerBungie("/Destiny2/Manifest/DestinySocketCategoryDefinition/" + cle + "/?lc=fr");
+      } catch (erreur) {}
+      definitionsCategoriesLoadout[cle] = definition;
+      return definition;
+    }
+
+    async function chargerDoctrineLoadout(loadout) {
+      const trouve = trouverReferenceLoadoutParBucket(loadout, BUCKET_DOCTRINE);
+      if (!trouve) return null;
+      const hashDoctrine = Number(trouve.objet.hash) || 0;
+      const definitionDoctrine = await chargerDefinitionCompleteLoadout(hashDoctrine);
+      const socketsDefinition = definitionDoctrine && definitionDoctrine.sockets || {};
+      const typesParSocket = {};
+      await Promise.all((socketsDefinition.socketCategories || []).map(async function (categorie) {
+        const categorieDefinition = await chargerCategorieSocketLoadout(categorie.socketCategoryHash);
+        const type = typeAptitudeLoadout(categorieDefinition && categorieDefinition.displayProperties &&
+          categorieDefinition.displayProperties.name);
+        if (!type) return;
+        for (const socketIndex of categorie.socketIndexes || []) typesParSocket[socketIndex] = type;
+      }));
+
+      const hashes = (trouve.reference.plugItemHashes || []).map(function (hash) { return Number(hash) || 0; });
+      await chargerDefinitionsCompletesLoadout(hashes);
+      const entreesSockets = socketsDefinition.socketEntries || [];
+      const indicesUtilises = {};
+      const plugs = [];
+      const aptitudes = [];
+      for (let index = 0; index < hashes.length; index++) {
+        const plugHash = hashes[index];
+        if (!plugHash) continue;
+        const plugDefinition = definitionsCompletesLoadout[cleHash(plugHash)] ||
+          definitionsObjetsManifeste[cleHash(plugHash)] || {};
+        const display = plugDefinition.displayProperties || {};
+        let socketIndex = hashes.length === entreesSockets.length ? index : null;
+        const categoriePlug = plugDefinition.plug && plugDefinition.plug.plugCategoryIdentifier || "";
+        let type = typeAptitudeLoadout((socketIndex !== null && typesParSocket[socketIndex]) || categoriePlug);
+        if (!type && socketIndex !== null) type = typesParSocket[socketIndex] || "";
+        if (!type) type = typeAptitudeLoadout(display.name);
+        if (socketIndex === null && type) {
+          socketIndex = (socketsDefinition.socketEntries || []).findIndex(function (_, candidateIndex) {
+            return typesParSocket[candidateIndex] === type && !indicesUtilises[candidateIndex];
+          });
+          if (socketIndex < 0) socketIndex = null;
+        }
+        if (socketIndex !== null) indicesUtilises[socketIndex] = true;
+        const plug = {
+          plugItemHash: plugHash,
+          nom: display.name || "Aptitude de doctrine",
+          icone: display.icon || ""
+        };
+        if (socketIndex !== null) plug.socketIndex = socketIndex;
+        plugs.push(plug);
+        if (type) {
+          const aptitude = {
+            type: type,
+            label: labelAptitudeLoadout(type),
+            plugItemHash: plugHash,
+            nom: display.name || "Aptitude de doctrine",
+            icone: display.icon || ""
+          };
+          if (socketIndex !== null) aptitude.socketIndex = socketIndex;
+          if (type === "fragment") {
+            aptitude.stats = STATS_BUILD.map(function (statHash) {
+              return (plugDefinition.investmentStats || []).reduce(function (total, stat) {
+                return Number(stat.statTypeHash) === statHash && !stat.isConditionallyActive
+                  ? total + (Number(stat.value) || 0)
+                  : total;
+              }, 0);
+            });
+          }
+          aptitudes.push(aptitude);
+        }
+      }
+      const definitionLite = definitionsObjetsManifeste[cleHash(hashDoctrine)] || {};
+      const displayDoctrine = definitionDoctrine && definitionDoctrine.displayProperties ||
+        definitionLite.displayProperties || {};
+      return {
+        hash: hashDoctrine,
+        idInstance: String(trouve.objet.idInstance),
+        nom: displayDoctrine.name || trouve.objet.nom || "Doctrine",
+        icone: displayDoctrine.icon || trouve.objet.icone || "",
+        plugs: plugs,
+        aptitudes: aptitudes
+      };
+    }
+
+    function copierArtefactPersonnage(id) {
+      const source = artefactsPersonnages[id];
+      if (!source) return null;
+      const perks = (source.perks || []).map(function (perk) { return Object.assign({}, perk); });
+      return {
+        hash: source.hash,
+        nom: source.nom,
+        icone: source.icone,
+        pointsUtilises: source.pointsUtilises,
+        perks: perks,
+        selectedHashes: perks.map(function (perk) { return cleHash(perk.hash); }),
+        source: "personnage"
+      };
+    }
+
+    async function enregistrerLoadoutDansVigie(loadout, index, id, personnage, nomParDefaut) {
       const sauvegardeExistante = sets.findIndex(function (set) {
         return set.sourceGameLoadout &&
           String(set.sourceGameLoadout.characterId) === String(id) &&
@@ -922,6 +1101,26 @@
       }
 
       const nom = nomSaisi.trim() || nomParDefaut || "Build Destiny 2";
+      const doctrine = await chargerDoctrineLoadout(loadout);
+      const artefact = copierArtefactPersonnage(id);
+      const nombrePiecesAvecStats = pieces.filter(function (piece) {
+        return Array.isArray(piece.stats) && piece.stats.length === STATS_BUILD.length;
+      }).length;
+      const bonusFragments = STATS_BUILD.map(function (_, indexStat) {
+        return (doctrine && doctrine.aptitudes || []).reduce(function (total, aptitude) {
+          return aptitude.type === "fragment" && Array.isArray(aptitude.stats)
+            ? total + (Number(aptitude.stats[indexStat]) || 0)
+            : total;
+        }, 0);
+      });
+      const stats = nombrePiecesAvecStats ? STATS_BUILD.map(function (_, indexStat) {
+        return pieces.reduce(function (total, piece) {
+          return total + (Array.isArray(piece.stats) ? Number(piece.stats[indexStat]) || 0 : 0);
+        }, 0) + bonusFragments[indexStat];
+      }) : [];
+      const statsNote = nombrePiecesAvecStats
+        ? "Stats des " + nombrePiecesAvecStats + " pièce(s) d’armure reçues de Bungie, avec les bonus des fragments enregistrés."
+        : "Bungie n’a pas fourni les stats des pièces d’armure pour ce loadout.";
       const copie = {
         nom: nom,
         classe: personnage.classType,
@@ -930,6 +1129,10 @@
         power: personnage.light,
         pieces: pieces,
         armes: armes,
+        doctrine: doctrine,
+        stats: stats,
+        statsNote: statsNote,
+        artefact: artefact,
         sourceGameLoadout: {
           characterId: String(id),
           loadoutIndex: index,
@@ -959,7 +1162,12 @@
       const objetsManquants = ARMURES.length + ARMES.length - pieces.length - armes.length;
       const verbe = sauvegardeExistante >= 0 ? "mis à jour" : "enregistré";
       const precision = objetsManquants > 0 ? " " + objetsManquants + " emplacement(s) n’ont pas été retrouvés dans le profil." : "";
-      return { message: "« " + nom + " » a été " + verbe + " dans les builds VIGIE sur cet appareil." + precision };
+      const elements = [
+        nombrePiecesAvecStats ? "stats de " + nombrePiecesAvecStats + " armure(s)" : "stats indisponibles",
+        artefact ? "artefact actif du personnage" : "artefact indisponible",
+        doctrine ? doctrine.aptitudes.length + " aptitude(s) de doctrine" : "doctrine indisponible"
+      ].join(", ");
+      return { message: "« " + nom + " » a été " + verbe + " dans les builds VIGIE avec " + elements + "." + precision };
     }
 
     function afficherLoadoutsJeu() {
@@ -1087,9 +1295,11 @@
             Number(set.sourceGameLoadout.loadoutIndex) === Number(index);
         });
         boutonEnregistrer.textContent = dejaEnregistre ? "Mettre à jour dans VIGIE" : "Enregistrer dans VIGIE";
-        boutonEnregistrer.addEventListener("click", function () {
+        boutonEnregistrer.addEventListener("click", async function () {
+          boutonEnregistrer.disabled = true;
+          statutLoadoutsJeu.textContent = "Lecture des stats, de la doctrine et de l’artefact…";
           try {
-            const resultat = enregistrerLoadoutDansVigie(
+            const resultat = await enregistrerLoadoutDansVigie(
               loadout,
               index,
               id,
@@ -1102,6 +1312,8 @@
             zoneSets.scrollIntoView({ behavior: "smooth", block: "start" });
           } catch (erreur) {
             statutLoadoutsJeu.textContent = "Enregistrement impossible : " + erreur.message;
+          } finally {
+            boutonEnregistrer.disabled = false;
           }
         });
         actions.append(boutonEquiper, boutonMettreAJour, boutonEnregistrer);
@@ -1328,10 +1540,17 @@
         const bucket = Number(definition && definition.inventory && definition.inventory.bucketTypeHash) || 0;
         const emplacementArmure = ARMURES.find(function (slot) { return slot.bucket === bucket; });
         const emplacementArme = ARMES.find(function (slot) { return slot.bucket === bucket; });
-        if (!emplacementArmure && !emplacementArme) continue;
+        const emplacementDoctrine = bucket === BUCKET_DOCTRINE ? { nom: "Doctrine" } : null;
+        if (!emplacementArmure && !emplacementArme && !emplacementDoctrine) continue;
         vus.add(String(objet.itemInstanceId));
-        const emplacement = emplacementArmure || emplacementArme;
+        const emplacement = emplacementArmure || emplacementArme || emplacementDoctrine;
         const lieu = lieux[objet.itemInstanceId];
+        const statsComposant = profil.itemComponents && profil.itemComponents.stats &&
+          profil.itemComponents.stats.data && profil.itemComponents.stats.data[objet.itemInstanceId];
+        const statsObjet = statsComposant && statsComposant.stats || null;
+        const statsValeurs = statsObjet ? STATS_BUILD.map(function (hash) {
+          return statsObjet[hash] ? Number(statsObjet[hash].value) || 0 : 0;
+        }) : null;
         const personnage = source.idPersonnage && personnages[source.idPersonnage];
         let lieuLabel = "Emplacement inconnu";
         if (lieu && lieu.zone === "coffre") lieuLabel = "Coffre";
@@ -1346,6 +1565,7 @@
           emplacement: emplacement.nom,
           classe: definition && definition.classType,
           exotique: Boolean(emplacementArmure && definition.inventory && Number(definition.inventory.tierType) === 6),
+          stats: statsValeurs,
           setHash: Number(definition && definition.equippingBlock && definition.equippingBlock.equipableItemSetHash) || 0,
           lieu: lieu && lieu.zone || "inconnu",
           lieuLabel: lieuLabel,
@@ -1374,7 +1594,7 @@
           }) || memberships.destinyMemberships[0];
 
         const profil = await appelerBungie(
-          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
+          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206,304"
         );
         personnages = profil.characters.data;
         loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
