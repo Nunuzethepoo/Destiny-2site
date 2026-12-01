@@ -877,6 +877,89 @@
       afficherLoadoutsJeu();
     }
 
+    function trouverItemEtReferenceLoadout(loadout, emplacement) {
+      for (const reference of loadout.items || []) {
+        const objet = objetsDisponibles.find(function (candidat) {
+          return String(candidat.idInstance) === String(reference.itemInstanceId);
+        });
+        if (objet && Number(objet.bucketHash) === Number(emplacement.bucket)) {
+          return { objet: objet, reference: reference };
+        }
+      }
+      return null;
+    }
+
+    function enregistrerLoadoutDansVigie(loadout, index, id, personnage, nomParDefaut) {
+      const sauvegardeExistante = sets.findIndex(function (set) {
+        return set.sourceGameLoadout &&
+          String(set.sourceGameLoadout.characterId) === String(id) &&
+          Number(set.sourceGameLoadout.loadoutIndex) === Number(index);
+      });
+      const nomInitial = sauvegardeExistante >= 0 ? sets[sauvegardeExistante].nom : nomParDefaut;
+      const nomSaisi = prompt("Nom du build à enregistrer dans VIGIE :", nomInitial || nomParDefaut);
+      if (nomSaisi === null) return null;
+
+      function copierEmplacement(emplacement, armure) {
+        const trouve = trouverItemEtReferenceLoadout(loadout, emplacement);
+        if (!trouve) return null;
+        return Object.assign({}, trouve.objet, {
+          emplacement: emplacement.nom,
+          classe: armure ? personnage.classType : trouve.objet.classe,
+          mods: armure ? [] : trouve.objet.mods || [],
+          plugItemHashes: (trouve.reference.plugItemHashes || []).slice()
+        });
+      }
+
+      const pieces = ARMURES.map(function (emplacement) {
+        return copierEmplacement(emplacement, true);
+      }).filter(Boolean);
+      const armes = ARMES.map(function (emplacement) {
+        return copierEmplacement(emplacement, false);
+      }).filter(Boolean);
+      if (!pieces.length && !armes.length) {
+        alert("Aucune arme ou armure de ce build n’a été retrouvée dans ton profil Bungie. Actualise les données et réessaie.");
+        return null;
+      }
+
+      const nom = nomSaisi.trim() || nomParDefaut || "Build Destiny 2";
+      const copie = {
+        nom: nom,
+        classe: personnage.classType,
+        characterId: String(id),
+        characterName: CLASSES[personnage.classType],
+        power: personnage.light,
+        pieces: pieces,
+        armes: armes,
+        sourceGameLoadout: {
+          characterId: String(id),
+          loadoutIndex: index,
+          nameHash: loadout.nameHash,
+          colorHash: loadout.colorHash,
+          iconHash: loadout.iconHash,
+          items: (loadout.items || []).map(function (item) {
+            return {
+              itemInstanceId: String(item.itemInstanceId),
+              plugItemHashes: (item.plugItemHashes || []).slice()
+            };
+          })
+        }
+      };
+      if (sauvegardeExistante >= 0) sets.splice(sauvegardeExistante, 1);
+      sets.unshift(copie);
+      try {
+        localStorage.setItem("setsArmures", JSON.stringify(sets));
+      } catch (erreur) {
+        if (sauvegardeExistante >= 0) sets.splice(0, 1, sets[sauvegardeExistante]);
+        alert("Le build n’a pas pu être enregistré sur cet appareil : " + erreur.message);
+        return null;
+      }
+      afficherSets();
+      const objetsManquants = ARMURES.length + ARMES.length - pieces.length - armes.length;
+      const verbe = sauvegardeExistante >= 0 ? "mis à jour" : "enregistré";
+      const precision = objetsManquants > 0 ? " " + objetsManquants + " emplacement(s) n’ont pas été retrouvés dans le profil." : "";
+      return { message: "« " + nom + " » a été " + verbe + " dans les builds VIGIE sur cet appareil." + precision };
+    }
+
     function afficherLoadoutsJeu() {
       zoneLoadoutsJeu.innerHTML = "";
       const id = choixPersonnage.value;
@@ -923,17 +1006,8 @@
         gear.className = "loadout-gear";
         const refs = loadout.items || [];
         function objetDuSlot(emplacement) {
-          const reference = refs.find(function (item) {
-            const objet = objetsDisponibles.find(function (candidat) {
-              return String(candidat.idInstance) === String(item.itemInstanceId);
-            });
-            return objet && Number(objet.bucketHash) === Number(emplacement.bucket);
-          });
-          if (!reference) return null;
-          const objet = objetsDisponibles.find(function (candidat) {
-            return String(candidat.idInstance) === String(reference.itemInstanceId);
-          });
-          return objet ? Object.assign({}, objet, { lieu: "", lieuLabel: "" }) : { nom: "Objet absent du profil", icone: "" };
+          const trouve = trouverItemEtReferenceLoadout(loadout, emplacement);
+          return trouve ? Object.assign({}, trouve.objet, { lieu: "", lieuLabel: "" }) : null;
         }
         const sectionArmes = document.createElement("section");
         sectionArmes.className = "gear-section";
@@ -1002,7 +1076,33 @@
             boutonMettreAJour.disabled = false;
           }
         });
-        actions.append(boutonEquiper, boutonMettreAJour);
+        const boutonEnregistrer = document.createElement("button");
+        boutonEnregistrer.type = "button";
+        boutonEnregistrer.className = "game-action-secondary";
+        const dejaEnregistre = sets.some(function (set) {
+          return set.sourceGameLoadout &&
+            String(set.sourceGameLoadout.characterId) === String(id) &&
+            Number(set.sourceGameLoadout.loadoutIndex) === Number(index);
+        });
+        boutonEnregistrer.textContent = dejaEnregistre ? "Mettre à jour dans VIGIE" : "Enregistrer dans VIGIE";
+        boutonEnregistrer.addEventListener("click", function () {
+          try {
+            const resultat = enregistrerLoadoutDansVigie(
+              loadout,
+              index,
+              id,
+              personnage,
+              nomDef && nomDef.name || "Build Destiny 2 " + (index + 1)
+            );
+            if (!resultat) return;
+            boutonEnregistrer.textContent = "Mettre à jour dans VIGIE";
+            statutLoadoutsJeu.textContent = resultat.message;
+            zoneSets.scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch (erreur) {
+            statutLoadoutsJeu.textContent = "Enregistrement impossible : " + erreur.message;
+          }
+        });
+        actions.append(boutonEquiper, boutonMettreAJour, boutonEnregistrer);
         carte.appendChild(actions);
         zoneLoadoutsJeu.appendChild(carte);
       }
