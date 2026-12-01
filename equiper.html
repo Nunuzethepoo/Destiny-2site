@@ -1300,6 +1300,21 @@
       }
     });
 
+    let derniereActualisationAuto = 0;
+    async function actualiserQuandVisible() {
+      if (!compte || document.hidden || Date.now() - derniereActualisationAuto < 12000) return;
+      derniereActualisationAuto = Date.now();
+      try {
+        await actualiserDonneesBungie();
+      } catch (erreur) {
+        statutLoadoutsJeu.textContent = "Actualisation automatique impossible : " + erreur.message;
+      }
+    }
+    window.addEventListener("focus", actualiserQuandVisible);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) actualiserQuandVisible();
+    });
+
     charger();
   </script>
 </body>
