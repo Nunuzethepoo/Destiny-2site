@@ -172,6 +172,8 @@
     let definitionsArtefacts = {};
     let definitionsCompletesLoadout = {};
     let definitionsCategoriesLoadout = {};
+    let definitionsTypesSocketLoadout = {};
+    let definitionsPlugSetsLoadout = {};
     let manifesteDestiny = null;
     const sets = JSON.parse(localStorage.getItem("setsArmures")) || [];
 
@@ -973,14 +975,41 @@
       return definition;
     }
 
+    async function chargerTypeSocketLoadout(hash) {
+      const cle = cleHash(hash);
+      if (!cle) return null;
+      if (Object.prototype.hasOwnProperty.call(definitionsTypesSocketLoadout, cle)) return definitionsTypesSocketLoadout[cle];
+      let definition = null;
+      try {
+        definition = await appelerBungie("/Destiny2/Manifest/DestinySocketTypeDefinition/" + cle + "/?lc=fr");
+      } catch (erreur) {}
+      definitionsTypesSocketLoadout[cle] = definition;
+      return definition;
+    }
+
+    async function chargerPlugSetLoadout(hash) {
+      const cle = cleHash(hash);
+      if (!cle) return null;
+      if (Object.prototype.hasOwnProperty.call(definitionsPlugSetsLoadout, cle)) return definitionsPlugSetsLoadout[cle];
+      let definition = null;
+      try {
+        definition = await appelerBungie("/Destiny2/Manifest/DestinyPlugSetDefinition/" + cle + "/?lc=fr");
+      } catch (erreur) {}
+      definitionsPlugSetsLoadout[cle] = definition;
+      return definition;
+    }
+
     async function chargerDoctrineLoadout(loadout) {
       const trouve = trouverReferenceLoadoutParBucket(loadout, BUCKET_DOCTRINE);
       if (!trouve) return null;
       const hashDoctrine = Number(trouve.objet.hash) || 0;
       const definitionDoctrine = await chargerDefinitionCompleteLoadout(hashDoctrine);
       const socketsDefinition = definitionDoctrine && definitionDoctrine.sockets || {};
+      const entreesSockets = socketsDefinition.socketEntries || [];
       const typesParSocket = {};
-      await Promise.all((socketsDefinition.socketCategories || []).map(async function (categorie) {
+      const categories = socketsDefinition.socketCategories || [];
+
+      await Promise.all(categories.map(async function (categorie) {
         const categorieDefinition = await chargerCategorieSocketLoadout(categorie.socketCategoryHash);
         const type = typeAptitudeLoadout(categorieDefinition && categorieDefinition.displayProperties &&
           categorieDefinition.displayProperties.name);
@@ -988,9 +1017,59 @@
         for (const socketIndex of categorie.socketIndexes || []) typesParSocket[socketIndex] = type;
       }));
 
+      const typesSockets = Array.from(new Set(entreesSockets.map(function (entree) {
+        return Number(entree && entree.socketTypeHash) || 0;
+      }).filter(Boolean)));
+      const ensemblesSockets = Array.from(new Set(entreesSockets.reduce(function (hashes, entree) {
+        if (!entree) return hashes;
+        return hashes.concat([Number(entree.reusablePlugSetHash) || 0, Number(entree.randomizedPlugSetHash) || 0]);
+      }, []).filter(Boolean)));
+      const definitionsTypes = await Promise.all(typesSockets.map(chargerTypeSocketLoadout));
+      const definitionsEnsembles = await Promise.all(ensemblesSockets.map(chargerPlugSetLoadout));
+      const typeParHashPlug = {};
+      const socketsParHashPlug = {};
+
+      function enregistrerPlugSocket(hashPlug, socketIndex, type) {
+        const hash = Number(hashPlug) || 0;
+        if (!hash) return;
+        if (type && !typeParHashPlug[hash]) typeParHashPlug[hash] = type;
+        if (!socketsParHashPlug[hash]) socketsParHashPlug[hash] = [];
+        if (socketsParHashPlug[hash].indexOf(socketIndex) === -1) socketsParHashPlug[hash].push(socketIndex);
+      }
+
+      for (let socketIndex = 0; socketIndex < entreesSockets.length; socketIndex++) {
+        const entree = entreesSockets[socketIndex] || {};
+        const typeDefinition = definitionsTypes[typesSockets.indexOf(Number(entree.socketTypeHash))] || null;
+        const categorieType = typeDefinition && await chargerCategorieSocketLoadout(typeDefinition.socketCategoryHash);
+        const whitelist = typeDefinition && typeDefinition.plugWhitelist || [];
+        const libelles = whitelist.map(function (element) { return element.categoryIdentifier || ""; })
+          .concat([
+            categorieType && categorieType.displayProperties && categorieType.displayProperties.name || "",
+            typeDefinition && typeDefinition.displayProperties && typeDefinition.displayProperties.name || ""
+          ]).join(" ");
+        const type = typesParSocket[socketIndex] || typeAptitudeLoadout(libelles);
+        if (type) typesParSocket[socketIndex] = type;
+
+        for (const element of whitelist) {
+          for (const hashPlug of element.reinitializationPossiblePlugHashes || []) {
+            enregistrerPlugSocket(hashPlug, socketIndex, type);
+          }
+        }
+        for (const plug of entree.reusablePlugItems || []) {
+          enregistrerPlugSocket(plug && (plug.plugItemHash || plug.itemHash), socketIndex, type);
+        }
+        const setHashes = [Number(entree.reusablePlugSetHash) || 0, Number(entree.randomizedPlugSetHash) || 0];
+        for (const setHash of setHashes) {
+          const indexSet = ensemblesSockets.indexOf(setHash);
+          const definitionSet = indexSet >= 0 ? definitionsEnsembles[indexSet] : null;
+          for (const plug of definitionSet && definitionSet.reusablePlugItems || []) {
+            enregistrerPlugSocket(plug && (plug.plugItemHash || plug.itemHash), socketIndex, type);
+          }
+        }
+      }
+
       const hashes = (trouve.reference.plugItemHashes || []).map(function (hash) { return Number(hash) || 0; });
       await chargerDefinitionsCompletesLoadout(hashes);
-      const entreesSockets = socketsDefinition.socketEntries || [];
       const indicesUtilises = {};
       const plugs = [];
       const aptitudes = [];
@@ -1000,18 +1079,20 @@
         const plugDefinition = definitionsCompletesLoadout[cleHash(plugHash)] ||
           definitionsObjetsManifeste[cleHash(plugHash)] || {};
         const display = plugDefinition.displayProperties || {};
-        let socketIndex = hashes.length === entreesSockets.length ? index : null;
         const categoriePlug = plugDefinition.plug && plugDefinition.plug.plugCategoryIdentifier || "";
-        let type = typeAptitudeLoadout((socketIndex !== null && typesParSocket[socketIndex]) || categoriePlug);
-        if (!type && socketIndex !== null) type = typesParSocket[socketIndex] || "";
-        if (!type) type = typeAptitudeLoadout(display.name);
-        if (socketIndex === null && type) {
-          socketIndex = (socketsDefinition.socketEntries || []).findIndex(function (_, candidateIndex) {
-            return typesParSocket[candidateIndex] === type && !indicesUtilises[candidateIndex];
-          });
-          if (socketIndex < 0) socketIndex = null;
-        }
+        const socketsCompatibles = socketsParHashPlug[plugHash] || [];
+        let socketIndex = socketsCompatibles.find(function (candidateIndex) {
+          return !indicesUtilises[candidateIndex];
+        });
+        if (socketIndex === undefined && hashes.length === entreesSockets.length) socketIndex = index;
+        if (socketIndex === undefined) socketIndex = null;
         if (socketIndex !== null) indicesUtilises[socketIndex] = true;
+
+        const type = typeParHashPlug[plugHash] ||
+          (socketIndex !== null && typesParSocket[socketIndex]) ||
+          typeAptitudeLoadout(categoriePlug) ||
+          typeAptitudeLoadout(plugDefinition.itemTypeDisplayName) ||
+          typeAptitudeLoadout(display.name);
         const plug = {
           plugItemHash: plugHash,
           nom: display.name || "Aptitude de doctrine",
