@@ -48,6 +48,8 @@
     .set-actions button:hover, .editor-actions button:hover { background: #d4ad6822; }
     .set-actions button.delete-set { border-color:#985255; background:linear-gradient(110deg,#351a1d,#211217); color:#f0b8af; }
     .set-actions button.delete-set:hover { border-color:#cc7770; background:linear-gradient(110deg,#472024,#2b1519); }
+    .set-actions button.share-build { border-color:#6babb6; background:#8bd8dc0d; color:#b9e8ec; }
+    .set-actions button.share-build:hover { border-color:#8bd8dc; background:#8bd8dc1b; }
     .set-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; padding: 14px; border: 1px solid #344251; background: #0a1016; }
     .set-editor[hidden] { display: none; }
     .edit-field { display: grid; gap: 6px; color: #aebbc7; font-size: 11px; font-weight: 700; }
@@ -504,9 +506,22 @@
         });
         construireEditeur(set, editeur, indexSet);
 
+        const boutonPartager = document.createElement("button");
+        boutonPartager.type = "button";
+        boutonPartager.className = "share-build";
+        boutonPartager.textContent = "Partager ce build";
+        boutonPartager.addEventListener("click", function () {
+          try {
+            sessionStorage.setItem("vigieBuildPartageDepuisEquiperV1", JSON.stringify(set));
+            window.location.href = "partager.html#depuis-equiper";
+          } catch (erreur) {
+            alert("Impossible d’ouvrir le partage de ce build : " + erreur.message);
+          }
+        });
+
         const actions = document.createElement("div");
         actions.className = "set-actions";
-        actions.append(bouton, boutonModifier, boutonSupprimer);
+        actions.append(bouton, boutonModifier, boutonPartager, boutonSupprimer);
         bloc.append(actions, editeur);
         zoneSets.appendChild(bloc);
       });
