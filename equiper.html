@@ -909,7 +909,7 @@
     }
 
     function typeAptitudeLoadout(valeur) {
-      const texte = String(valeur || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+      const texte = String(valeur || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .toLowerCase().replace(/[_-]+/g, " ");
       if (texte.indexOf("aspect") !== -1) return "aspect";
       if (texte.indexOf("fragment") !== -1) return "fragment";
@@ -946,7 +946,7 @@
     async function chargerDefinitionsCompletesLoadout(hashes) {
       const uniques = Array.from(new Set((hashes || []).map(cleHash).filter(Boolean)))
         .filter(function (hash) {
-          return !definitionsCompletesLoadout[hash] && !definitionsObjetsManifeste[hash];
+          return !definitionsCompletesLoadout[hash];
         });
       let prochain = 0;
       async function worker() {
@@ -1114,9 +1114,10 @@
         }, 0);
       });
       const stats = nombrePiecesAvecStats ? STATS_BUILD.map(function (_, indexStat) {
-        return pieces.reduce(function (total, piece) {
-          return total + (Array.isArray(piece.stats) ? Number(piece.stats[indexStat]) || 0 : 0);
+        const total = pieces.reduce(function (somme, piece) {
+          return somme + (Array.isArray(piece.stats) ? Number(piece.stats[indexStat]) || 0 : 0);
         }, 0) + bonusFragments[indexStat];
+        return Math.max(0, Math.min(200, total));
       }) : [];
       const statsNote = nombrePiecesAvecStats
         ? "Stats des " + nombrePiecesAvecStats + " pièce(s) d’armure reçues de Bungie, avec les bonus des fragments enregistrés."
