@@ -944,12 +944,14 @@
           })
         }
       };
+      const ancienneCopie = sauvegardeExistante >= 0 ? sets[sauvegardeExistante] : null;
       if (sauvegardeExistante >= 0) sets.splice(sauvegardeExistante, 1);
       sets.unshift(copie);
       try {
         localStorage.setItem("setsArmures", JSON.stringify(sets));
       } catch (erreur) {
-        if (sauvegardeExistante >= 0) sets.splice(0, 1, sets[sauvegardeExistante]);
+        sets.shift();
+        if (ancienneCopie) sets.splice(sauvegardeExistante, 0, ancienneCopie);
         alert("Le build n’a pas pu être enregistré sur cet appareil : " + erreur.message);
         return null;
       }
