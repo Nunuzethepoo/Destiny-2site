@@ -57,7 +57,35 @@
     .editor-actions .cancel-edit { border-color: #526170; color: #bdc8d2; }
     .set-summary { color: #d7e0e8; font-size: 13px; line-height: 1.6; }
     .set-details { color: #adbac6; font-size: 11px; }
-    @media(max-width: 760px) { .loadout-gear { grid-template-columns:1fr; } .loadout-lower { grid-template-columns:1fr; } }
+    .current-loadout { margin:18px 0 26px; padding:16px; border:1px solid #536274; border-top:2px solid #e3c58e; background:linear-gradient(145deg,#17232e,#0b1117 75%); }
+    .current-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; }
+    .current-heading h2 { margin:0; color:#f0f3f5; font:700 22px 'Barlow Condensed',sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+    .current-heading p,.game-loadout-status { margin:5px 0 0; color:#9eabb7; font-size:12px; line-height:1.55; }
+    .current-heading button { min-height:40px; padding:9px 13px; border:1px solid #b9975d; background:#d4ad6812; color:#e3c58e; font-weight:700; cursor:pointer; }
+    .current-heading button:disabled { opacity:.55; cursor:wait; }
+    .current-grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(220px,1fr); gap:13px; align-items:start; }
+    .game-loadouts { display:grid; gap:14px; }
+    .game-loadout-card { border-top-color:#6f94aa; }
+    .game-loadout-card .loadout-title { font-size:21px; }
+    .game-loadout-meta { color:#9eabb7; font-size:11px; }
+    .loadout-lower { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+    .artifact-editor { display:grid; gap:10px; grid-column:1/-1; padding:13px; border:1px solid #725f3e; background:linear-gradient(140deg,#171b1e,#0b1117); }
+    .artifact-editor h4 { margin:0; color:#e3c58e; font:700 15px 'Barlow Condensed',sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+    .artifact-note { margin:0; color:#aebbc7; font-size:12px; line-height:1.6; }
+    .artifact-tiers { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:9px; }
+    .artifact-tier { padding:9px; border:1px solid #ffffff18; background:#0b1117; }
+    .artifact-tier h5 { margin:0 0 7px; color:#c6a86e; font-size:12px; }
+    .artifact-pick { display:flex; align-items:center; gap:8px; min-height:38px; padding:5px; border-top:1px solid #ffffff0d; color:#d5dde4; font-size:12px; cursor:pointer; }
+    .artifact-pick input { width:17px; height:17px; flex:0 0 17px; accent-color:#c99f5b; }
+    .artifact-pick img,.artifact-perk img { width:28px; height:28px; flex:0 0 28px; border:1px solid #46515e; object-fit:cover; background:#080d12; }
+    .artifact-perks { display:grid; gap:6px; }
+    .artifact-perk { display:flex; align-items:center; gap:8px; min-width:0; padding:5px; border:1px solid #ffffff12; color:#d5dde4; font-size:12px; line-height:1.35; }
+    .artifact-perk span { min-width:0; }
+    .artifact-perk small { display:block; margin-top:2px; color:#8493a0; font-size:10px; }
+    .edit-section-title { grid-column:1/-1; margin:4px 0 -4px; padding-bottom:6px; border-bottom:1px solid #ffffff18; color:#d7bd8b; font:700 14px 'Barlow Condensed',sans-serif; letter-spacing:.09em; text-transform:uppercase; }
+    .set-actions .game-action-secondary { border-color:#526170; color:#c4ced7; }
+    @media(max-width: 900px) { .current-grid { grid-template-columns:1fr 1fr; } .current-grid > :last-child { grid-column:1/-1; } }
+    @media(max-width: 760px) { .loadout-gear { grid-template-columns:1fr; } .loadout-lower { grid-template-columns:1fr; } .current-grid { grid-template-columns:1fr; } .current-grid > :last-child { grid-column:auto; } .current-heading { align-items:flex-start; flex-direction:column; } }
     @media(max-width: 540px) { .gear-row.armor { grid-template-columns:repeat(3,minmax(0,1fr)); } .gear-row.weapons { gap:5px; } .gear-tile { padding:5px; } .gear-name { font-size:9px; } .loadout-header { flex-direction:column; } .guardian-bar { align-items:stretch; flex-direction:column; } .guardian-bar select { min-width:0; } }
   </style>
   <link rel="stylesheet" href="vigie.css">
@@ -67,9 +95,30 @@
   <h1>Équiper un build</h1>
   <p id="statut">Chargement...</p>
 
-  <div class="guardian-bar"><label for="choixPersonnage">Personnage à équiper<select id="choixPersonnage"></select></label><span>Choisis un build pour voir son équipement comme une grille de Gardien.</span></div>
+  <div class="guardian-bar"><label for="choixPersonnage">Personnage à équiper<select id="choixPersonnage"></select></label><span>Choisis un personnage pour consulter son équipement actuel et ses builds enregistrés dans Destiny 2.</span></div>
 
-  <h2>Mes builds</h2>
+  <section class="current-loadout">
+    <div class="current-heading">
+      <div><h2>Équipement actuellement porté</h2><p id="statutEquipementActuel">Choisis un personnage pour voir son équipement.</p></div>
+      <button id="sauvegarderEquipementActuel" type="button" disabled>Sauvegarder dans VIGIE</button>
+    </div>
+    <div class="current-grid">
+      <section class="gear-section"><h4>Armes</h4><div id="armesActuelles" class="gear-row weapons"></div></section>
+      <section class="gear-section"><h4>Armure</h4><div id="armuresActuelles" class="gear-row armor"></div></section>
+      <div id="artefactActuel"></div>
+    </div>
+  </section>
+
+  <section class="game-loadouts-section">
+    <div class="current-heading">
+      <div><h2>Builds enregistrés dans Destiny 2</h2><p>Ils viennent des emplacements de loadout du personnage sélectionné.</p></div>
+      <button id="actualiserLoadoutsJeu" type="button">Actualiser depuis Bungie</button>
+    </div>
+    <p id="statutLoadoutsJeu" class="game-loadout-status">Chargement des builds du jeu…</p>
+    <div id="loadoutsJeu" class="game-loadouts"></div>
+  </section>
+
+  <h2>Mes builds enregistrés dans VIGIE</h2>
   <div id="sets"></div>
 
   <h2>Journal d’équipement</h2>
@@ -85,6 +134,14 @@
     const choixPersonnage = document.getElementById("choixPersonnage");
     const zoneSets = document.getElementById("sets");
     const zoneJournal = document.getElementById("journal");
+    const zoneEquipementActuel = document.getElementById("statutEquipementActuel");
+    const zoneArmesActuelles = document.getElementById("armesActuelles");
+    const zoneArmuresActuelles = document.getElementById("armuresActuelles");
+    const zoneArtefactActuel = document.getElementById("artefactActuel");
+    const zoneLoadoutsJeu = document.getElementById("loadoutsJeu");
+    const statutLoadoutsJeu = document.getElementById("statutLoadoutsJeu");
+    const boutonSauvegarderEquipementActuel = document.getElementById("sauvegarderEquipementActuel");
+    const boutonActualiserLoadoutsJeu = document.getElementById("actualiserLoadoutsJeu");
 
     const CLASSES = { 0: "Titan", 1: "Chasseur", 2: "Arcaniste" };
     const ARMURES = [
@@ -103,6 +160,12 @@
     let compte = null;
     let personnages = {};
     let objetsDisponibles = [];
+    let loadoutsJeu = {};
+    let artefactsPersonnages = {};
+    let definitionsObjetsManifeste = {};
+    let definitionsNomsLoadout = {};
+    let definitionsArtefacts = {};
+    let manifesteDestiny = null;
     const sets = JSON.parse(localStorage.getItem("setsArmures")) || [];
 
     // ---------- Le journal ----------
@@ -246,9 +309,9 @@
 
       try {
         const perso = personnages[idPersonnage];
-        const classeDuSet = set.pieces && set.pieces[0] && set.pieces[0].classe;
-        if (perso.classType !== classeDuSet) {
-          ecrire("Ce set est pour la classe " + CLASSES[classeDuSet] +
+        const classeSet = classeDuSet(set);
+        if (perso.classType !== classeSet) {
+          ecrire("Ce set est pour la classe " + CLASSES[classeSet] +
                  " : choisis un personnage de cette classe.");
           return;
         }
@@ -331,7 +394,15 @@
         if (set.doctrine) {
           ecrire("Doctrine prévue : " + set.doctrine.nom + ". Vérifie ses aspects, fragments et capacités en jeu.");
         }
+        if (set.artefact && set.artefact.perks && set.artefact.perks.length) {
+          ecrire("Artefact prévu : " + set.artefact.perks.map(function (perk) { return perk.nom; }).join(", ") + ". Les choix sont conservés dans VIGIE ; sélectionne-les dans le jeu.");
+        }
         ecrire(aEquiper.length || modsAppliques ? "Terminé : " + aEquiper.length + " objet(s) équipé(s), " + modsAppliques + " mod(s) appliqué(s)." : "Aucun changement nécessaire.");
+        try {
+          await actualiserDonneesBungie();
+        } catch (erreurActualisation) {
+          ecrire("La relecture depuis Bungie a échoué : " + erreurActualisation.message);
+        }
       } catch (erreur) {
         ecrire("Erreur : " + erreur.message);
       }
@@ -392,7 +463,7 @@
 
         const inferieur = document.createElement("div");
         inferieur.className = "loadout-lower";
-        inferieur.append(creerPanneauStats(set), creerPanneauDoctrine(set));
+        inferieur.append(creerPanneauStats(set), creerPanneauDoctrine(set), creerPanneauArtefact(set.artefact));
         bloc.appendChild(inferieur);
 
         const bouton = document.createElement("button");
@@ -591,6 +662,337 @@
       return objet.nom + (objet.lieuLabel ? " · " + objet.lieuLabel : "");
     }
 
+    function cleHash(valeur) {
+      return String(valeur === undefined || valeur === null ? "" : valeur);
+    }
+
+    async function chargerArtefacts(profil) {
+      artefactsPersonnages = {};
+      const progressions = profil.characterProgressions && profil.characterProgressions.data || {};
+      for (const id of Object.keys(personnages)) {
+        const progression = progressions[id] && progressions[id].seasonalArtifact;
+        const hash = progression && progression.artifactHash;
+        if (!hash) continue;
+        let definition = definitionsArtefacts[cleHash(hash)];
+        if (!definition) {
+          try {
+            definition = await appelerBungie("/Destiny2/Manifest/DestinyArtifactDefinition/" + hash + "/?lc=fr");
+            definitionsArtefacts[cleHash(hash)] = definition;
+          } catch (erreur) {
+            continue;
+          }
+        }
+        const progressionTiers = progression.tiers || [];
+        const tiers = (definition.tiers || []).map(function (tier, index) {
+          const progressionTier = progressionTiers[index] || {};
+          const progressionItems = progressionTier.items || [];
+          const perks = (tier.items || []).map(function (item, itemIndex) {
+            const itemHash = item.itemHash || item.plugItemHash || item.hash;
+            const actif = progressionItems.find(function (entry) {
+              return cleHash(entry.itemHash || entry.plugItemHash) === cleHash(itemHash);
+            }) || progressionItems[itemIndex] || {};
+            const itemDefinition = definitionsObjetsManifeste[itemHash] || {};
+            const display = itemDefinition.displayProperties || item.displayProperties || {};
+            return {
+              hash: itemHash,
+              nom: display.name || item.name || "Perk d’artefact",
+              icone: display.icon || "",
+              actif: Boolean(actif.isActive),
+              debloque: Boolean(actif.isUnlocked || progressionTier.isUnlocked || actif.isActive),
+              visible: actif.isVisible !== false
+            };
+          });
+          return { index: index, debloque: Boolean(progressionTier.isUnlocked), perks: perks };
+        });
+        const perksActifs = tiers.reduce(function (liste, tier) {
+          return liste.concat(tier.perks.filter(function (perk) { return perk.actif; }).map(function (perk) {
+            return Object.assign({ tier: tier.index + 1 }, perk);
+          }));
+        }, []);
+        const displayArtefact = definition.displayProperties || {};
+        artefactsPersonnages[id] = {
+          hash: hash,
+          nom: displayArtefact.name || "Artefact saisonnier",
+          icone: displayArtefact.icon || "",
+          pointsUtilises: progression.pointsUsed || 0,
+          tiers: tiers,
+          perks: perksActifs,
+          selectedHashes: perksActifs.map(function (perk) { return cleHash(perk.hash); })
+        };
+      }
+    }
+
+    function creerPanneauArtefact(artefact, titreTexte) {
+      const panneau = document.createElement("section");
+      panneau.className = "loadout-panel";
+      panneau.appendChild(creerTitreSection(titreTexte || "Artefact"));
+      if (!artefact) {
+        const aide = document.createElement("p");
+        aide.className = "set-details";
+        aide.textContent = "Aucun artefact enregistré pour ce personnage.";
+        panneau.appendChild(aide);
+        return panneau;
+      }
+      const entete = document.createElement("div");
+      entete.className = "subclass-head";
+      if (artefact.icone) {
+        const image = document.createElement("img");
+        image.src = "https://www.bungie.net" + artefact.icone;
+        image.alt = "";
+        entete.appendChild(image);
+      }
+      entete.appendChild(document.createTextNode(artefact.nom || "Artefact saisonnier"));
+      panneau.appendChild(entete);
+      const perks = artefact.perks || artefact.perksSelectionnes || [];
+      if (!perks.length) {
+        const aide = document.createElement("p");
+        aide.className = "set-details";
+        aide.textContent = artefact.selectedHashes && artefact.selectedHashes.length ? "Les noms des perks ne sont pas disponibles." : "Aucun perk actif ou choix enregistré.";
+        panneau.appendChild(aide);
+        return panneau;
+      }
+      const liste = document.createElement("div");
+      liste.className = "artifact-perks";
+      for (const perk of perks) {
+        const ligne = document.createElement("div");
+        ligne.className = "artifact-perk";
+        if (perk.icone) {
+          const image = document.createElement("img");
+          image.src = "https://www.bungie.net" + perk.icone;
+          image.alt = "";
+          ligne.appendChild(image);
+        }
+        const texte = document.createElement("span");
+        texte.textContent = perk.nom || "Perk d’artefact";
+        if (perk.tier) {
+          const detail = document.createElement("small");
+          detail.textContent = "Palier " + perk.tier;
+          texte.appendChild(detail);
+        }
+        ligne.appendChild(texte);
+        liste.appendChild(ligne);
+      }
+      panneau.appendChild(liste);
+      if (artefact.pointsUtilises !== undefined) {
+        const note = document.createElement("p");
+        note.className = "bonus-line";
+        note.textContent = artefact.pointsUtilises + " point(s) d’artefact utilisés.";
+        panneau.appendChild(note);
+      }
+      return panneau;
+    }
+
+    function afficherEquipementActuel() {
+      const id = choixPersonnage.value;
+      const personnage = personnages[id];
+      zoneArmesActuelles.innerHTML = "";
+      zoneArmuresActuelles.innerHTML = "";
+      zoneArtefactActuel.innerHTML = "";
+      if (!personnage) {
+        zoneEquipementActuel.textContent = "Choisis un personnage pour voir son équipement.";
+        boutonSauvegarderEquipementActuel.disabled = true;
+        return;
+      }
+      const equipe = objetsDisponibles.filter(function (objet) {
+        return String(objet.idPersonnage) === String(id) && objet.lieu === "equipee";
+      });
+      for (const emplacement of ARMES) {
+        const arme = equipe.find(function (objet) { return Number(objet.bucketHash) === Number(emplacement.bucket); });
+        zoneArmesActuelles.appendChild(creerTuile(arme, emplacement.nom, "arme"));
+      }
+      for (const emplacement of ARMURES) {
+        const piece = equipe.find(function (objet) { return Number(objet.bucketHash) === Number(emplacement.bucket); });
+        zoneArmuresActuelles.appendChild(creerTuile(piece, emplacement.nom, "armure"));
+      }
+      zoneArtefactActuel.appendChild(creerPanneauArtefact(artefactsPersonnages[id], "Artefact actif"));
+      zoneEquipementActuel.textContent = CLASSES[personnage.classType] + " · Puissance " + personnage.light + " · données Bungie actualisées.";
+      boutonSauvegarderEquipementActuel.disabled = false;
+    }
+
+    function sauvegarderEquipementActuel() {
+      const id = choixPersonnage.value;
+      const personnage = personnages[id];
+      if (!personnage) return;
+      const nom = prompt("Nom du build à sauvegarder dans VIGIE :", "Équipement de " + CLASSES[personnage.classType]);
+      if (nom === null) return;
+      const equipe = objetsDisponibles.filter(function (objet) {
+        return String(objet.idPersonnage) === String(id) && objet.lieu === "equipee";
+      });
+      const pieces = ARMURES.map(function (emplacement) {
+        const objet = equipe.find(function (item) { return Number(item.bucketHash) === Number(emplacement.bucket); });
+        return objet ? Object.assign({}, objet, { emplacement: emplacement.nom, classe: personnage.classType, mods: [] }) : null;
+      }).filter(Boolean);
+      const armes = ARMES.map(function (emplacement) {
+        const objet = equipe.find(function (item) { return Number(item.bucketHash) === Number(emplacement.bucket); });
+        return objet ? Object.assign({}, objet, { emplacement: emplacement.nom }) : null;
+      }).filter(Boolean);
+      if (!pieces.length && !armes.length) {
+        alert("Aucun équipement actuel n’a été reçu pour ce personnage. Actualise les données et réessaie.");
+        return;
+      }
+      const artefactSource = artefactsPersonnages[id];
+      const artefact = artefactSource ? Object.assign({}, artefactSource, {
+        selectedHashes: (artefactSource.perks || []).map(function (perk) { return cleHash(perk.hash); }),
+        perks: (artefactSource.perks || []).map(function (perk) { return Object.assign({}, perk); })
+      }) : null;
+      sets.unshift({
+        nom: nom.trim() || "Équipement de " + CLASSES[personnage.classType],
+        classe: personnage.classType,
+        characterId: id,
+        characterName: CLASSES[personnage.classType],
+        power: personnage.light,
+        pieces: pieces,
+        armes: armes,
+        artefact: artefact
+      });
+      localStorage.setItem("setsArmures", JSON.stringify(sets));
+      afficherSets();
+      statut.textContent = "Équipement actuel sauvegardé dans VIGIE sur cet appareil.";
+    }
+
+    async function actualiserDonneesBungie() {
+      const profil = await appelerBungie(
+        "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
+      );
+      personnages = profil.characters.data || personnages;
+      loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
+      await chargerObjetsDisponibles(profil);
+      await chargerArtefacts(profil);
+      afficherEquipementActuel();
+      afficherLoadoutsJeu();
+    }
+
+    function afficherLoadoutsJeu() {
+      zoneLoadoutsJeu.innerHTML = "";
+      const id = choixPersonnage.value;
+      const personnage = personnages[id];
+      if (!personnage) {
+        statutLoadoutsJeu.textContent = "Choisis un personnage pour lire ses builds enregistrés.";
+        return;
+      }
+      const reponse = loadoutsJeu[id];
+      const loadouts = reponse && reponse.loadouts || [];
+      const disponibles = loadouts.map(function (loadout, index) {
+        return { loadout: loadout, index: index };
+      }).filter(function (entry) {
+        return entry.loadout && (entry.loadout.items || []).length;
+      });
+      if (!disponibles.length) {
+        statutLoadoutsJeu.textContent = "Aucun build du jeu reçu pour " + CLASSES[personnage.classType] + ".";
+        return;
+      }
+      statutLoadoutsJeu.textContent = disponibles.length + " build(s) du jeu pour " + CLASSES[personnage.classType] + ". La mise à jour d’un emplacement remplace son contenu.";
+      for (const entree of disponibles) {
+        const loadout = entree.loadout;
+        const index = entree.index;
+        const nomDef = definitionsNomsLoadout[cleHash(loadout.nameHash)];
+        const carte = document.createElement("article");
+        carte.className = "loadout-card game-loadout-card";
+        const entete = document.createElement("header");
+        entete.className = "loadout-header";
+        const blocTitre = document.createElement("div");
+        const titre = document.createElement("h3");
+        titre.className = "loadout-title";
+        titre.textContent = nomDef && nomDef.name || "Build enregistré";
+        const sousTitre = document.createElement("p");
+        sousTitre.className = "loadout-subtitle";
+        sousTitre.textContent = CLASSES[personnage.classType] + " · emplacement " + (index + 1);
+        blocTitre.append(titre, sousTitre);
+        const etiquette = document.createElement("span");
+        etiquette.className = "power-badge";
+        etiquette.textContent = "DESTINY 2";
+        entete.append(blocTitre, etiquette);
+        carte.appendChild(entete);
+
+        const gear = document.createElement("div");
+        gear.className = "loadout-gear";
+        const refs = loadout.items || [];
+        function objetDuSlot(emplacement) {
+          const reference = refs.find(function (item) {
+            const objet = objetsDisponibles.find(function (candidat) {
+              return String(candidat.idInstance) === String(item.itemInstanceId);
+            });
+            return objet && Number(objet.bucketHash) === Number(emplacement.bucket);
+          });
+          if (!reference) return null;
+          const objet = objetsDisponibles.find(function (candidat) {
+            return String(candidat.idInstance) === String(reference.itemInstanceId);
+          });
+          return objet ? Object.assign({}, objet, { lieu: "", lieuLabel: "" }) : { nom: "Objet absent du profil", icone: "" };
+        }
+        const sectionArmes = document.createElement("section");
+        sectionArmes.className = "gear-section";
+        sectionArmes.appendChild(creerTitreSection("Armes"));
+        const rangeeArmes = document.createElement("div");
+        rangeeArmes.className = "gear-row weapons";
+        for (const emplacement of ARMES) rangeeArmes.appendChild(creerTuile(objetDuSlot(emplacement), emplacement.nom, "arme"));
+        sectionArmes.appendChild(rangeeArmes);
+        const sectionArmure = document.createElement("section");
+        sectionArmure.className = "gear-section";
+        sectionArmure.appendChild(creerTitreSection("Armure"));
+        const rangeeArmure = document.createElement("div");
+        rangeeArmure.className = "gear-row armor";
+        for (const emplacement of ARMURES) rangeeArmure.appendChild(creerTuile(objetDuSlot(emplacement), emplacement.nom, "armure"));
+        sectionArmure.appendChild(rangeeArmure);
+        gear.append(sectionArmes, sectionArmure);
+        carte.appendChild(gear);
+
+        const actions = document.createElement("div");
+        actions.className = "set-actions";
+        const boutonEquiper = document.createElement("button");
+        boutonEquiper.type = "button";
+        boutonEquiper.textContent = "Équiper ce build du jeu";
+        boutonEquiper.addEventListener("click", async function () {
+          if (!confirm("Équiper l’emplacement " + (index + 1) + " sur " + CLASSES[personnage.classType] + " ? Bungie doit autoriser l’équipement dans l’orbite, à la tour ou hors ligne.")) return;
+          boutonEquiper.disabled = true;
+          statutLoadoutsJeu.textContent = "Équipement du build depuis Bungie…";
+          try {
+            await envoyerBungie("/Destiny2/Actions/Loadouts/EquipLoadout/", {
+              loadoutIndex: index,
+              characterId: id,
+              membershipType: compte.membershipType
+            });
+            await pause(700);
+            await actualiserDonneesBungie();
+            statutLoadoutsJeu.textContent = "Build équipé et données relues depuis Bungie.";
+          } catch (erreur) {
+            statutLoadoutsJeu.textContent = "Impossible d’équiper ce build : " + erreur.message;
+          } finally {
+            boutonEquiper.disabled = false;
+          }
+        });
+        const boutonMettreAJour = document.createElement("button");
+        boutonMettreAJour.type = "button";
+        boutonMettreAJour.className = "game-action-secondary";
+        boutonMettreAJour.textContent = "Mettre à jour avec l’équipement actuel";
+        boutonMettreAJour.addEventListener("click", async function () {
+          if (!confirm("Remplacer le contenu de l’emplacement " + (index + 1) + " par l’équipement actuellement porté par " + CLASSES[personnage.classType] + " ?")) return;
+          boutonMettreAJour.disabled = true;
+          statutLoadoutsJeu.textContent = "Enregistrement de l’équipement actuel dans le jeu…";
+          try {
+            await envoyerBungie("/Destiny2/Actions/Loadouts/SnapshotLoadout/", {
+              colorHash: loadout.colorHash === undefined ? null : loadout.colorHash,
+              iconHash: loadout.iconHash === undefined ? null : loadout.iconHash,
+              nameHash: loadout.nameHash === undefined ? null : loadout.nameHash,
+              loadoutIndex: index,
+              characterId: id,
+              membershipType: compte.membershipType
+            });
+            await pause(500);
+            await actualiserDonneesBungie();
+            statutLoadoutsJeu.textContent = "Emplacement " + (index + 1) + " mis à jour dans Destiny 2.";
+          } catch (erreur) {
+            statutLoadoutsJeu.textContent = "Mise à jour refusée par Bungie : " + erreur.message;
+          } finally {
+            boutonMettreAJour.disabled = false;
+          }
+        });
+        actions.append(boutonEquiper, boutonMettreAJour);
+        carte.appendChild(actions);
+        zoneLoadoutsJeu.appendChild(carte);
+      }
+    }
+
     function construireChamp(emplacement, courant, classe, type) {
       const ligne = document.createElement("label");
       ligne.className = "edit-field";
@@ -622,26 +1024,87 @@
       return { ligne: ligne, select: select };
     }
 
+    function ajouterTitreEditeur(editeur, texte) {
+      const titre = document.createElement("h4");
+      titre.className = "edit-section-title";
+      titre.textContent = texte;
+      editeur.appendChild(titre);
+    }
+
     function construireEditeur(set, editeur, indexSet) {
       const classe = classeDuSet(set);
       const selectionsArmure = [];
       const selectionsArmes = [];
+      ajouterTitreEditeur(editeur, "Armure");
       for (const emplacement of ARMURES) {
         const courant = equipementPourEmplacement(set.pieces || [], emplacement);
         const champ = construireChamp(emplacement, courant, classe, "armure");
         selectionsArmure.push({ emplacement: emplacement, courant: courant, select: champ.select });
         editeur.appendChild(champ.ligne);
       }
+      ajouterTitreEditeur(editeur, "Armes");
       for (const emplacement of ARMES) {
         const courant = equipementPourEmplacement(set.armes || [], emplacement);
         const champ = construireChamp(emplacement, courant, classe, "arme");
         selectionsArmes.push({ emplacement: emplacement, courant: courant, select: champ.select });
         editeur.appendChild(champ.ligne);
       }
+      const personnageArtefactId = set.characterId && personnages[set.characterId] ? String(set.characterId) : String(choixPersonnage.value);
+      const artefactActuel = artefactsPersonnages[personnageArtefactId];
+      const checksArtefact = [];
+      const zoneArtefact = document.createElement("section");
+      zoneArtefact.className = "artifact-editor";
+      const titreArtefact = document.createElement("h4");
+      titreArtefact.textContent = "Artefact";
+      zoneArtefact.appendChild(titreArtefact);
+      const noteArtefact = document.createElement("p");
+      noteArtefact.className = "artifact-note";
+      noteArtefact.textContent = "Choisis les perks à garder comme plan dans ce build. VIGIE enregistre ta sélection ; l’API Bungie ne peut pas modifier les choix de l’artefact en jeu.";
+      zoneArtefact.appendChild(noteArtefact);
+      if (artefactActuel && artefactActuel.tiers && artefactActuel.tiers.length) {
+        const choisis = new Set((set.artefact && set.artefact.selectedHashes || artefactActuel.selectedHashes || []).map(cleHash));
+        const grilleTiers = document.createElement("div");
+        grilleTiers.className = "artifact-tiers";
+        for (const tier of artefactActuel.tiers) {
+          const carteTier = document.createElement("div");
+          carteTier.className = "artifact-tier";
+          const titreTier = document.createElement("h5");
+          titreTier.textContent = "Palier " + (tier.index + 1);
+          carteTier.appendChild(titreTier);
+          for (const perk of tier.perks) {
+            const etiquette = document.createElement("label");
+            etiquette.className = "artifact-pick";
+            const caseACocher = document.createElement("input");
+            caseACocher.type = "checkbox";
+            caseACocher.value = cleHash(perk.hash);
+            caseACocher.checked = choisis.has(cleHash(perk.hash));
+            const texte = document.createElement("span");
+            texte.textContent = perk.nom;
+            if (perk.icone) {
+              const image = document.createElement("img");
+              image.src = "https://www.bungie.net" + perk.icone;
+              image.alt = "";
+              etiquette.append(caseACocher, image, texte);
+            } else {
+              etiquette.append(caseACocher, texte);
+            }
+            checksArtefact.push({ checkbox: caseACocher, perk: perk, tier: tier.index + 1 });
+            carteTier.appendChild(etiquette);
+          }
+          grilleTiers.appendChild(carteTier);
+        }
+        zoneArtefact.appendChild(grilleTiers);
+      } else {
+        const indisponible = document.createElement("p");
+        indisponible.className = "artifact-note";
+        indisponible.textContent = "Les données de l’artefact de ce personnage n’ont pas été renvoyées par Bungie. Les armes et armures restent modifiables.";
+        zoneArtefact.appendChild(indisponible);
+      }
+      editeur.appendChild(zoneArtefact);
 
       const aide = document.createElement("p");
       aide.className = "editor-help";
-      aide.textContent = "Choisis une autre pièce de ton coffre ou de tes personnages. Les mods restent si tu gardes la pièce; une nouvelle pièce est enregistrée sans mods. Les totaux de stats seront recalculés avec un nouveau résultat du générateur.";
+      aide.textContent = "Choisis une autre pièce du coffre ou des personnages. Les mods restent si tu conserves la même pièce ; une nouvelle pièce est enregistrée sans mods. Les changements de cet éditeur sont sauvegardés dans VIGIE.";
       editeur.appendChild(aide);
       const actions = document.createElement("div");
       actions.className = "editor-actions";
@@ -680,10 +1143,23 @@
         }
         sets[indexSet].pieces = nouvellesArmures;
         sets[indexSet].armes = nouvellesArmes;
+        if (artefactActuel) {
+          const perksSelectionnes = checksArtefact.filter(function (entree) { return entree.checkbox.checked; }).map(function (entree) {
+            return Object.assign({ tier: entree.tier }, entree.perk);
+          });
+          sets[indexSet].artefact = {
+            hash: artefactActuel.hash,
+            nom: artefactActuel.nom,
+            icone: artefactActuel.icone,
+            pointsUtilises: artefactActuel.pointsUtilises,
+            selectedHashes: perksSelectionnes.map(function (perk) { return cleHash(perk.hash); }),
+            perks: perksSelectionnes
+          };
+        }
         delete sets[indexSet].stats;
         localStorage.setItem("setsArmures", JSON.stringify(sets));
         afficherSets();
-        statut.textContent = "Équipement modifié et enregistré sur cet appareil.";
+        statut.textContent = "Équipement et choix d’artefact enregistrés dans VIGIE sur cet appareil.";
       });
       const annuler = document.createElement("button");
       annuler.type = "button";
@@ -695,12 +1171,24 @@
     }
 
     async function chargerObjetsDisponibles(profil) {
-      const manifest = await appelerBungie("/Destiny2/Manifest/");
-      const chemins = manifest.jsonWorldComponentContentPaths.fr || manifest.jsonWorldComponentContentPaths.en;
-      const chemin = chemins.DestinyInventoryItemLiteDefinition || chemins.DestinyInventoryItemDefinition;
-      const reponse = await VIGIE_BUNGIE.fetchPublic(chemin);
-      if (!reponse.ok) throw new Error("Le manifeste des équipements Bungie n’a pas pu être chargé.");
-      const definitions = await reponse.json();
+      if (!manifesteDestiny) manifesteDestiny = await appelerBungie("/Destiny2/Manifest/");
+      const chemins = manifesteDestiny.jsonWorldComponentContentPaths.fr || manifesteDestiny.jsonWorldComponentContentPaths.en;
+      let definitions = definitionsObjetsManifeste;
+      if (!Object.keys(definitions).length) {
+        const chemin = chemins.DestinyInventoryItemLiteDefinition || chemins.DestinyInventoryItemDefinition;
+        const reponse = await VIGIE_BUNGIE.fetchPublic(chemin);
+        if (!reponse.ok) throw new Error("Le manifeste des équipements Bungie n’a pas pu être chargé.");
+        definitions = await reponse.json();
+        definitionsObjetsManifeste = definitions;
+      }
+      if (!Object.keys(definitionsNomsLoadout).length && chemins.DestinyLoadoutNameDefinition) {
+        try {
+          const reponseNoms = await VIGIE_BUNGIE.fetchPublic(chemins.DestinyLoadoutNameDefinition);
+          if (reponseNoms.ok) definitionsNomsLoadout = await reponseNoms.json();
+        } catch (erreur) {
+          definitionsNomsLoadout = {};
+        }
+      }
       const lieux = trouverLieux(profil);
       const sources = [];
       function ajouter(liste, idPersonnage) {
@@ -769,11 +1257,13 @@
           }) || memberships.destinyMemberships[0];
 
         const profil = await appelerBungie(
-          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,205"
+          "/Destiny2/" + compte.membershipType + "/Profile/" + compte.membershipId + "/?components=102,200,201,202,205,206"
         );
         personnages = profil.characters.data;
-        statut.textContent = "Lecture de ton coffre et de tes équipements…";
+        loadoutsJeu = profil.characterLoadouts && profil.characterLoadouts.data || {};
+        statut.textContent = "Lecture de ton coffre, de tes équipements et de tes builds du jeu…";
         await chargerObjetsDisponibles(profil);
+        await chargerArtefacts(profil);
 
         for (const id in personnages) {
           const option = document.createElement("option");
@@ -783,12 +1273,32 @@
         }
 
         statut.textContent = "Connecté : " + compte.bungieGlobalDisplayName +
-          ". Modifie tes pièces puis équipe le build en orbite ou à la tour.";
+          ". Les modifications de builds VIGIE restent locales jusqu’à ce que tu les équipes ou mettes à jour un emplacement du jeu.";
+        afficherEquipementActuel();
+        afficherLoadoutsJeu();
         afficherSets();
       } catch (erreur) {
         statut.textContent = "Erreur : " + erreur.message;
       }
     }
+
+    choixPersonnage.addEventListener("change", function () {
+      afficherEquipementActuel();
+      afficherLoadoutsJeu();
+    });
+    boutonSauvegarderEquipementActuel.addEventListener("click", sauvegarderEquipementActuel);
+    boutonActualiserLoadoutsJeu.addEventListener("click", async function () {
+      boutonActualiserLoadoutsJeu.disabled = true;
+      statutLoadoutsJeu.textContent = "Actualisation depuis Bungie…";
+      try {
+        await actualiserDonneesBungie();
+        statutLoadoutsJeu.textContent = "Builds du jeu actualisés depuis Bungie.";
+      } catch (erreur) {
+        statutLoadoutsJeu.textContent = "Erreur de lecture : " + erreur.message;
+      } finally {
+        boutonActualiserLoadoutsJeu.disabled = false;
+      }
+    });
 
     charger();
   </script>
