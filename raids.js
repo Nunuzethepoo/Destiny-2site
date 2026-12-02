@@ -166,26 +166,10 @@
     [/œil|oeil|point faible|cœur/i,"Œil / point faible", "Partie précise du boss à viser pour briser un bouclier ou infliger des dégâts. Le joueur chargé de la mécanique confirme la cible avant que l’équipe tire."]
   ];
   function noviceExplanation(step){
-    const tips=[];
-    if(/symbole|glyphe|oracle/i.test(step)) tips.push("Lis le pictogramme ou l’ordre avant d’agir. Annonce-le avec le nom choisi par l’équipe ; ne devine pas et attends la confirmation du lecteur.");
-    if(/buff|aura|brand|calice|relique|regard/i.test(step)) tips.push("C’est un effet ou un objet de rôle : surveille son icône et son compte à rebours. Dis à voix haute quand tu l’as, quand tu le passes et quand il est consommé.");
-    if(/plaque|relais|conflux|nœud|noeud|borne/i.test(step)) tips.push("Place-toi sur ou près du point indiqué jusqu’à ce que l’activation soit visible. Ne quitte pas ta position avant l’annonce de fin.");
-    if(/ramasse|collect|mote|chronon|bombe|forme/i.test(step)) tips.push("Vérifie que l’objet apparaît bien dans ton inventaire/effet avant de partir. Annonce combien tu portes et où tu vas le déposer.");
-    if(/dégâts|dégats|vulnérable|bouclier|boss/i.test(step)) tips.push("Attends que l’équipe confirme l’ouverture des dégâts, vise la partie annoncée et garde une capacité de survie pour l’attaque suivante.");
-    if(/scanner/i.test(step)) tips.push("Le Scanner repère l’élément actif en le voyant briller. Il annonce sa position ; le reste de l’équipe tire uniquement sur les éléments nommés.");
-    if(/opérateur/i.test(step)) tips.push("L’Opérateur active des panneaux ou des portes. Il attend l’annonce du Scanner avant de tirer et prévient l’équipe quand son amélioration doit être passée.");
-    if(/tether|lien|chaîne/i.test(step)) tips.push("Le tether est un faisceau qui relie les joueurs entre eux. Les joueurs désignés se placent en ligne entre la source et la cible ; les autres s’écartent pour ne pas détourner le lien.");
-    if(/ogre|chevalier|cyclope|angelique|angélique/i.test(step)) tips.push("Ces ennemis prioritaires peuvent interrompre la mécanique ou éliminer un joueur. Annonce leur apparition, puis concentre le feu dessus avant de reprendre l’objectif.");
-    if(/épée|calice|relique/i.test(step)) tips.push("L’objet spécial remplace temporairement ton arme habituelle et sert à une action précise. Dis quand tu le prends et passe-le au joueur suivant seulement quand il est prêt.");
-    if(!tips.length) tips.push("Élimine d’abord les ennemis qui bloquent l’objectif. Reste avec ton binôme, annonce ce que tu vois et attends que l’escouade confirme l’étape avant d’avancer.");
-    return tips.join(' ');
+    return "En clair, cette étape te demande : " + step + " Exécute les actions dans l’ordre indiqué. Si un rôle ou un terme n’est pas clair, demande une précision à l’escouade avant d’agir ; ne déduis pas une mécanique à partir d’un mot isolé.";
   }
   function commonError(step){
-    if(/symbole|glyphe|oracle/i.test(step)) return "Tirer avant que l’appel soit confirmé, ou utiliser un nom de symbole différent de celui convenu.";
-    if(/buff|aura|brand|calice|relique|regard/i.test(step)) return "Prendre ou transmettre l’effet sans annoncer le rôle, puis laisser expirer son compte à rebours.";
-    if(/plaque|relais|conflux|nœud|noeud|borne|tether|lien/i.test(step)) return "Quitter sa position trop tôt ou laisser un joueur non désigné entrer dans le lien.";
-    if(/mote|chronon|bombe|forme|ramasse|collect/i.test(step)) return "Partir sans confirmer l’objet, le nombre transporté ou la destination du dépôt.";
-    return "Se séparer du binôme ou commencer l’action suivante sans vérifier que le jeu a validé celle-ci.";
+    return "Ne commence pas l’étape suivante avant que l’action décrite soit terminée ou confirmée par l’équipe. Un objet n’a pas à être ramassé ou transmis si la consigne ne le demande pas explicitement.";
   }
   function encounterGlossary(encounter){
     const text=encounter.join(" ");
@@ -209,4 +193,5 @@
   raidSelect.addEventListener('change',()=>{ri=Number(raidSelect.value);ei=0;render()});
   encounterSelect.addEventListener('change',()=>{ei=Number(encounterSelect.value);render()}); render();
 })();
+
 
