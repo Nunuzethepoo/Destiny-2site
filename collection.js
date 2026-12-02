@@ -4,7 +4,7 @@
   const SKIP_TABS = new Set(["Shopping List", "Archetypes", "Experimental", "Exotic Armor", "Builds", "Perks", "Origin Traits", "Set Bonuses", "Artifact Mods", "Fragments", "Aspects", "Subclasses", "Encounters", "Transitions", "Raid Mods"]);
   const BUCKETS_ARMES = new Set([1498876634, 2465295065, 953998645]);
   const TTL = 30 * 60 * 1000;
-  const CACHE_KEY = "vigieCollectionGodRollsV8";
+  const CACHE_KEY = "vigieCollectionGodRollsV9";
   const PAGE_SIZE = 60;
   const el = {
     status: document.getElementById("collectionStatus"),
@@ -235,7 +235,7 @@
         tier: TIER_FR[Number(definition.inventory.tierType)] || "Inconnu",
         exotic: Number(definition.inventory.tierType) === 6
       };
-    }).sort(function (a, b) { return a.name.localeCompare(b.name, "fr"); });
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, "fr") || Number(a.hash) - Number(b.hash); });
   }
 
   function addRecommendations(catalog, recommendations, translations) {
@@ -253,15 +253,14 @@
     return catalog.map(function (weapon) {
       const englishName = weapon.nameEn || weapon.name;
       const key = normalize(englishName);
-      const withoutVariant = normalize(englishName.replace(/\s*\([^)]*\)\s*$/, ""));
-      weapon.rolls = (byName.get(key) || byName.get(withoutVariant) || []).map(function (roll) {
+      weapon.rolls = (byName.get(key) || []).map(function (roll) {
         return Object.assign({}, roll, { perks: roll.perks.map(function (perk) {
           return Object.assign({}, perk, {
             label: COL_FR[perk.label] || perk.label,
             optionsEn: perk.options.slice(),
             options: perk.options.map(function (option) { return translations[normalize(option)] || option; })
           });
-        }) });
+        }), matchType: "name" });
       });
       return weapon;
     });
@@ -271,11 +270,13 @@
     const parNom = new Map();
     recommendations.forEach(function (recommendation) {
       const key = normalize(recommendation.name);
-      if (!key || parNom.has(key)) return;
-      parNom.set(key, {
+      const versionKey = key + "|" + normalize(recommendation.variant || "");
+      if (!key || parNom.has(versionKey)) return;
+      parNom.set(versionKey, {
         hash: 0,
         nameEn: recommendation.name,
         name: recommendation.name,
+        versionLabel: recommendation.variant || "",
         icon: "",
         type: TYPE_FR[recommendation.tab] || recommendation.tab || "Arme recommandée",
         tierType: recommendation.exotic ? 6 : 5,
@@ -352,7 +353,9 @@
         const rolls = weapon.rolls.slice(0, 2).map(rollMarkup).join("");
         const more = weapon.rolls.length > 2 ? '<div class="roll-more">+' + (weapon.rolls.length - 2) + ' autre(s) roll(s) recommandé(s)</div>' : "";
         const badge = weapon.rolls.length ? '<span class="weapon-badge">God roll PvE</span>' : (weapon.exotic ? '<span class="weapon-badge exotic">Exotique</span>' : "");
-        return '<article class="weapon-card">' + icon + '<div class="weapon-copy"><div class="weapon-title"><h2>' + escapeHtml(weapon.name) + '</h2>' + badge + '</div><div class="weapon-meta">' + escapeHtml(weapon.type) + ' · ' + (weapon.tier || (weapon.exotic ? "Exotique" : "Légendaire")) + '</div>' + (rolls || '<div class="roll-more">Aucune recommandation PvE trouvée dans la liste Aegis.</div>') + more + '</div></article>';
+        const version = weapon.hash ? "Version Bungie #" + weapon.hash : (weapon.versionLabel ? "Variante Aegis : " + weapon.versionLabel : "Version exacte non identifiée");
+        const caution = weapon.rolls.length ? '<p class="roll-warning">Recommandation communautaire associée au nom de l’arme. VIGIE ne confirme pas que chaque perk est disponible sur cette version précise : vérifie les perks de l’objet en jeu.</p>' : "";
+        return '<article class="weapon-card">' + icon + '<div class="weapon-copy"><div class="weapon-title"><h2>' + escapeHtml(weapon.name) + '</h2>' + badge + '</div><div class="weapon-meta">' + escapeHtml(weapon.type) + ' · ' + (weapon.tier || (weapon.exotic ? "Exotique" : "Légendaire")) + ' · ' + escapeHtml(version) + '</div>' + (rolls || '<div class="roll-more">Aucune recommandation PvE trouvée dans la liste Aegis.</div>') + caution + more + '</div></article>';
       }).join("");
     }
     el.more.hidden = filtered.length <= visibleLimit;
@@ -497,3 +500,4 @@
     el.status.textContent = "Erreur de chargement : " + error.message;
   });
 })();
+
