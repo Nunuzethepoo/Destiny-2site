@@ -592,7 +592,7 @@
     const chargeur = nombre(row.inputs.magazine.value);
     const recharge = nombre(row.inputs.reload.value);
     const bonusBuild = nombre(row.inputs.buildBonus.value);
-    if (corps <= 0 || critique <= 0 || rpm <= 0) {
+    if ((precision < 1 && corps <= 0) || (precision > 0 && critique <= 0) || rpm <= 0) {
       row.results.baseBurst.textContent = "—";
       row.results.perkBurst.textContent = "—";
       row.results.baseSustained.textContent = "—";
@@ -731,3 +731,4 @@
 
   initialiser();
 })();
+
