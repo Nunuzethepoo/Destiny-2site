@@ -19,23 +19,23 @@
     <h1>Connecter Bungie</h1>
     <p>Le relais Cloudflare de VIGIE est préconfiguré. Tu peux te connecter directement sur le site officiel de Bungie sans saisir d’adresse.</p>
     <div class="relay-note">Adresse de retour à autoriser dans Bungie : <code id="callbackUrl"></code></div>
-    <details class="advanced-relay"><summary>Changer l’URL du relais (optionnel)</summary><div class="field"><label for="workerUrl">URL du relais Cloudflare</label><input id="workerUrl" type="url" placeholder="https://nom.compte.workers.dev" autocomplete="url"></div></details>
     <div class="buttons"><button class="btn primary" id="connect">Connecter mon compte</button><button class="btn" id="disconnect">Se déconnecter</button></div>
     <div id="status" role="status" aria-live="polite"></div>
     <div class="links"><a href="index.html">Accueil</a><a href="arsenal.html">Mon arsenal</a></div>
   </main>
-  <script src="bungie-api.js?v=worker-default-1"></script>
+  <script src="bungie-api.js?v=audit-session-1"></script>
   <script>
     const CLIENT_ID = "56963";
-    const workerInput = document.getElementById("workerUrl");
     const status = document.getElementById("status");
-    workerInput.value = VIGIE_BUNGIE.getWorkerUrl();
     const redirectUri = location.origin + location.pathname;
     document.getElementById("callbackUrl").textContent = redirectUri;
+    const oauthParamsAtLoad = new URLSearchParams(location.search);
+    const requestedReturn = VIGIE_BUNGIE.safeReturnPath(oauthParamsAtLoad.get("return"));
+    if (requestedReturn) sessionStorage.setItem(VIGIE_BUNGIE.returnKey, requestedReturn);
+    else if (!oauthParamsAtLoad.has("code")) sessionStorage.removeItem(VIGIE_BUNGIE.returnKey);
 
     document.getElementById("connect").addEventListener("click", () => {
       try {
-        VIGIE_BUNGIE.setWorkerUrl(workerInput.value || VIGIE_BUNGIE.getWorkerUrl());
         const state = crypto.randomUUID();
         sessionStorage.setItem("etatOAuth", state);
         const authorize = new URL("https://www.bungie.net/en/oauth/authorize");
@@ -50,8 +50,7 @@
     });
 
     document.getElementById("disconnect").addEventListener("click", () => {
-      sessionStorage.removeItem("jeton");
-      sessionStorage.removeItem("membershipId");
+      VIGIE_BUNGIE.clearSession();
       status.textContent = "Session déconnectée de ce navigateur.";
     });
 
@@ -60,7 +59,7 @@
       const code = params.get("code");
       const returnedState = params.get("state");
       if (!code) {
-        status.textContent = sessionStorage.getItem("jeton") ? "Compte Bungie connecté dans cet onglet." : "Prêt à te connecter.";
+        status.textContent = VIGIE_BUNGIE.isSessionActive() ? "Compte Bungie connecté dans cet onglet." : "Prêt à te connecter.";
         return;
       }
       if (!returnedState || returnedState !== sessionStorage.getItem("etatOAuth")) {
@@ -72,9 +71,11 @@
       status.textContent = "Échange du code d’autorisation…";
       try {
         const token = await VIGIE_BUNGIE.exchangeCode(code, redirectUri);
-        sessionStorage.setItem("jeton", token.access_token);
-        if (token.membership_id) sessionStorage.setItem("membershipId", token.membership_id);
+        VIGIE_BUNGIE.saveSession(token);
         status.textContent = "Compte Bungie connecté. Tu peux ouvrir ton profil ou ton générateur de builds.";
+        const returnTo = VIGIE_BUNGIE.safeReturnPath(sessionStorage.getItem(VIGIE_BUNGIE.returnKey));
+        sessionStorage.removeItem(VIGIE_BUNGIE.returnKey);
+        if (returnTo) location.replace(returnTo);
       } catch (error) {
         status.textContent = error.message;
       }
