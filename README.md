@@ -13,7 +13,7 @@ Le site GitHub Pages reste disponible en secours : https://nunuzethepoo.github.i
 Le Worker `vigie-bungie-api` de Cloudflare garde la clé API hors des pages publiques et relaie uniquement les appels Bungie nécessaires. Il autorise le domaine GitHub Pages configuré par `SITE_ORIGIN` ainsi que le domaine OpenAI Sites défini dans `worker.js`.
 
 - Garde `BUNGIE_API_KEY` dans les secrets Cloudflare. Ne la place jamais dans un fichier du site.
-- Le client OAuth public utilisé par le site est `56963`. Dans le portail Bungie, autorise l’adresse de retour exacte du nouvel hébergement : `https://vigie-destiny2.coppergrackle4.chatgpt.site/oauth.html`. La page `oauth.html` affiche aussi l’adresse de retour active.
+- Le client OAuth public utilisé par le site est `56963`. Dans le portail Bungie, règle le type du client sur `Public` et autorise exactement `https://vigie-destiny2.coppergrackle4.chatgpt.site/oauth.html` comme adresse de retour. La clé API Cloudflare doit appartenir à cette même application. La page `oauth.html` affiche aussi l’adresse de retour active.
 - Active `ReadDestinyInventoryAndVault`, `MoveEquipDestinyItems` et `Read Group/Clan Forums, Wall and Members` pour l’onglet Clan. N’ajoute pas de paramètre OAuth `scope` à l’URL.
 - Si tu changes le Worker ou le domaine OpenAI, mets à jour `bungie-api.js` ou l’origine autorisée dans `worker.js`. Le relais Cloudflare préconfiguré peut être modifié dans la page Connexion.
 
