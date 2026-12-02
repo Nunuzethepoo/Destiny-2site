@@ -2,22 +2,22 @@
 
 Site statique français pour consulter les Gardiens, rechercher des builds, sauvegarder des sets, partager une fiche de build par lien, déplacer/équiper des objets, consulter les rapports de raids et de donjons, et parcourir les membres de son clan Bungie. Les builds restent dans le stockage local du navigateur ; un lien de partage transporte une copie des éléments choisis, sans identifiant de compte.
 
-## Déploiement GitHub Pages
+## Hébergement
 
-Les fichiers du site doivent rester à la racine du dépôt. Dans GitHub, active Pages depuis **Settings → Pages → Deploy from a branch → main → /(root)**.
+La version publique VIGIE est hébergée sur OpenAI Sites : https://vigie-destiny2.coppergrackle4.chatgpt.site. Le site reste statique et son relais Bungie, ses images de guide et les guides partagés restent servis par le Worker Cloudflare existant.
+
+Le site GitHub Pages reste disponible en secours : https://nunuzethepoo.github.io/Destiny-2site/. Pour préparer le paquet statique, lance `node build-site.mjs` : il copie les pages et les assets web optimisés dans `dist/`.
 
 ## Connexion Bungie
 
-GitHub Pages n’exécute pas de code serveur. `worker.js` est le relais Cloudflare qui garde la clé API hors des pages publiques et relaie seulement les appels Bungie nécessaires.
+Le Worker `vigie-bungie-api` de Cloudflare garde la clé API hors des pages publiques et relaie uniquement les appels Bungie nécessaires. Il autorise le domaine GitHub Pages configuré par `SITE_ORIGIN` ainsi que le domaine OpenAI Sites défini dans `worker.js`.
 
-1. Déploie `worker.js` dans **Cloudflare → Workers & Pages → Create Worker → Edit code → Deploy**.
-2. Dans les paramètres du Worker, configure la variable `SITE_ORIGIN` avec l’origine du site, sans chemin. Pour le domaine GitHub Pages par défaut : `https://nunuzethepoo.github.io`. Si tu utilises un domaine personnalisé, entre son origine à la place.
-3. Dans **Settings → Variables and Secrets**, ajoute `BUNGIE_CLIENT_ID` avec la valeur `56963` et `BUNGIE_API_KEY` comme **Secret** avec ta clé API actuellement valide.
-4. Dans le portail développeur Bungie, configure le client `56963` en client public, avec l’URL de retour exacte : `https://nunuzethepoo.github.io/Destiny-2site/oauth.html`. Active `ReadDestinyInventoryAndVault`, `MoveEquipDestinyItems` et `Read Group/Clan Forums, Wall and Members` pour que l’onglet Clan puisse lire le clan connecté. N’ajoute pas de paramètre OAuth `scope` à l’URL.
-5. Ouvre `oauth.html` et clique **Connecter mon compte** : le relais Cloudflare VIGIE est préconfiguré. Si tu remplaces ton Worker, ouvre « Changer l’URL du relais » pour saisir sa nouvelle adresse.
+- Garde `BUNGIE_API_KEY` dans les secrets Cloudflare. Ne la place jamais dans un fichier du site.
+- Le client OAuth public utilisé par le site est `56962`. Dans le portail Bungie, autorise l’adresse de retour exacte du nouvel hébergement : `https://vigie-destiny2.coppergrackle4.chatgpt.site/oauth.html`. La page `oauth.html` affiche aussi l’adresse de retour active.
+- Active `ReadDestinyInventoryAndVault`, `MoveEquipDestinyItems` et `Read Group/Clan Forums, Wall and Members` pour l’onglet Clan. N’ajoute pas de paramètre OAuth `scope` à l’URL.
+- Si tu changes le Worker ou le domaine OpenAI, mets à jour `bungie-api.js` ou l’origine autorisée dans `worker.js`. Le relais Cloudflare préconfiguré peut être modifié dans la page Connexion.
 
-Un client Bungie public ne reçoit pas de jeton de renouvellement. Si sa session expire, reconnecte-toi depuis `oauth.html`. Le jeton n’est stocké que dans `sessionStorage` pour l’onglet en cours.
-
+Un client Bungie public ne reçoit pas de jeton de renouvellement. Si sa session expire, reconnecte-toi depuis `oauth.html`. Le jeton reste dans `sessionStorage` de l’onglet. Les builds restent dans `localStorage` : la page `sauvegarde.html` permet de les exporter depuis l’ancien domaine et de les importer sur le nouveau.
 ## Sécurité
 
 - Les anciennes pages contenaient une clé API directement dans le JavaScript. Cette version les remplace par `bungie-api.js` et le relais `worker.js` ; assure-toi de publier les fichiers nettoyés.
@@ -39,5 +39,6 @@ Un client Bungie public ne reçoit pas de jeton de renouvellement. Si sa session
 - `clan.html` et `clan.js` — membres du clan connecté et rapports d’activités publics.
 - `profil.html`, `armures.html`, `equiper.html`, `mods.html` — gestion de compte et d’équipement.
 - `manifest.html`, `diagnostic*.html`, `bungie.html` — pages de diagnostic.
+
 
 
