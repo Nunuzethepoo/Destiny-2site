@@ -43,12 +43,16 @@
   const managedImageUrls = new Set();
   const pendingDeleteUrls = new Set();
 
-  const panel = el("section", "guide-editor");
-  panel.setAttribute("aria-labelledby", "guide-editor-title");
-  const heading = el("div", "guide-editor-heading");
-  heading.append(el("span", "guide-editor-kicker", "Guide partagé"), el("h2", "", "Adapter ce guide"));
+  const panel = el("details", "guide-editor");
+  panel.hidden = !window.VIGIE_BUNGIE || !window.VIGIE_BUNGIE.isSessionActive();
+  const heading = el("summary", "guide-editor-heading");
+  const headingTitle = el("span", "guide-editor-title", "Adapter ce guide");
+  headingTitle.id = "guide-editor-title";
+  heading.append(el("span", "guide-editor-kicker", "Guide partagé · propriétaire"), headingTitle);
   panel.appendChild(heading);
-  panel.appendChild(el("p", "guide-editor-note", "Active le mode édition pour retirer ou réafficher les images intégrées et personnalisées. Publie ensuite pour appliquer le changement à tout le monde. La publication est réservée au compte Bungie propriétaire."));
+  const editorNote = el("p", "guide-editor-note", "Active le mode édition pour modifier le guide commun. Publier, retirer ou importer des images est réservé au compte Bungie propriétaire ; les changements restent en brouillon sur cet appareil jusqu’à publication.");
+  editorNote.id = "guide-editor-note";
+  panel.appendChild(editorNote);
   const actions = el("div", "guide-editor-actions");
   const toggleButton = el("button", "guide-editor-toggle", "Activer le mode édition");
   toggleButton.type = "button";
@@ -91,6 +95,7 @@
   panel.appendChild(status);
   const anchor = document.querySelector(isRaid ? ".raid-toolbar" : ".dungeon-toolbar");
   if (anchor) anchor.parentNode.insertBefore(panel, anchor);
+  window.addEventListener("vigie:session-expired", () => { panel.hidden = true; editing = false; });
 
   function selection() {
     if (isRaid) return { main: String(raidSelect.value) + ":" + String(encounterSelect.value), meta: "" };
@@ -156,6 +161,7 @@
       method: "DELETE",
       headers: { "Authorization": "Bearer " + token }
     });
+    if (response.status === 401 && window.VIGIE_BUNGIE) window.VIGIE_BUNGIE.clearSession();
     let result = {};
     try { result = await response.json(); } catch (_) {}
     if (response.status === 404) return;
@@ -234,6 +240,7 @@
             headers: { "Authorization": "Bearer " + sessionStorage.getItem("jeton") },
             body: form
           });
+          if (response.status === 401 && window.VIGIE_BUNGIE) window.VIGIE_BUNGIE.clearSession();
           let result = {};
           try { result = await response.json(); } catch (_) {}
           if (!response.ok || !result.url) throw new Error(result.error || "Impossible d’importer l’image.");
@@ -286,6 +293,7 @@
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
         body: JSON.stringify(data)
       });
+      if (response.status === 401 && window.VIGIE_BUNGIE) window.VIGIE_BUNGIE.clearSession();
       let result = {};
       try { result = await response.json(); } catch (_) {}
       if (!response.ok) throw new Error(result.error || "La publication du guide a échoué.");
@@ -373,7 +381,9 @@
     node.contentEditable = editing ? "true" : "false";
     node.classList.toggle("guide-editor-editable", editing);
     node.spellcheck = true;
-    node.setAttribute("aria-label", "Texte modifiable : " + field.replace(/[_-]/g, " "));
+    node.removeAttribute("aria-label");
+    if (editing) node.setAttribute("aria-describedby", "guide-editor-note");
+    else node.removeAttribute("aria-describedby");
   }
   function mapFields() {
     if (isRaid) {
@@ -710,3 +720,4 @@
   mapFields();
   loadSharedGuides();
 })();
+
