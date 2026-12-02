@@ -1,8 +1,9 @@
 /**
  * VIGIE's Bungie API relay for Cloudflare Workers.
- * Secrets: BUNGIE_API_KEY, BUNGIE_CLIENT_ID. Variable: SITE_ORIGIN.
+ * Secret: BUNGIE_API_KEY. SITE_ORIGIN keeps GitHub Pages allowed; the OpenAI Site origin is listed below.
  */
 const API = "https://www.bungie.net/Platform";
+const BUNGIE_CLIENT_ID = "56962";
 
 // Captures de donjons autorisées : le proxy ne peut pas charger d'URL arbitraire.
 const IMAGE_URLS = new Set(["https://gameranx.com/wp-content/uploads/2018/09/Destiny-2_20180925222050.jpg","https://d1lss44hh2trtw.cloudfront.net/assets/editorial/2018/09/destiny-2-shattered-throne-dungeon-vorgeth.jpg","https://cdn.mos.cms.futurecdn.net/KBfQKxhBX339HE97uVnj3W-1200-80.jpg","https://media.dotesports.com/wp-content/uploads/2025/09/destiny-2-necropolis.jpg","https://images.mein-mmo.de/magazin/medien/2019/10/T%C3%BCr-Grube-der-ketzerei-destiny-2.jpg","https://www.paracausality.com/assets/img/guides/POH/pit-of-heresy-chamber-of-suffering-destiny-2.jpg","https://shacknews-www.s3.amazonaws.com/assets/editorial/2019/11/pit-of-heresy-the-harrow-destiny-2.jpg","https://www.novarcan.com/jeux/destiny-2/donjons/fosse-de-l-heresie/zulmak/zulmak-devant-le-cristal.jpg","https://d1lss44hh2trtw.cloudfront.net/assets/editorial/2020/06/destiny-2-prophecy-dungeon-phalanx-echo.jpg","https://www.novarcan.com/jeux/destiny-2/donjons/prophetie/l-hexaedre/hexaedre-boss.jpg","https://cdn.vox-cdn.com/uploads/chorus_asset/file/20032016/D2_PC_Osiris2020_06_12_11h22m33s707.png","https://shacknews-www.s3.amazonaws.com/assets/editorial/2021/12/destiny-2-grasp-of-avarice-phry-zhia-the-insatiable.jpg","https://staticg.sportskeeda.com/editor/2021/12/dbc0c-16391732591402-1920.jpg","https://shacknews-www.s3.amazonaws.com/assets/editorial/2021/12/destiny-2-grasp-of-avarice-captain-avarokk-engrams.jpg","https://staticg.sportskeeda.com/editor/2022/05/8e77f-16536975717304-1920.jpg","https://kboosting.com/media/images/guide/165/second-encounter-two.jpg","https://cdn.mos.cms.futurecdn.net/DmMrhh9rmPgYaXvW8KcCxH.jpg","https://d1lss44hh2trtw.cloudfront.net/assets/editorial/2022/12/destiny-2-spire-of-the-watcher-reestablish-power-nodes.jpg","https://staticg.sportskeeda.com/editor/2022/12/00615-16706365484857-1920.jpg","https://staticg.sportskeeda.com/editor/2022/12/07a89-16706875529329-1920.jpg","https://grindout.com/storage/guide-images/154/first-encounter-statue.jpg","https://static.fanbyte.com/uploads/2023/07/ghosts%20of%20the%20deep%20ecthar%20encounter_statue_destiny%202_fanbyte.jpg","https://static.fanbyte.com/uploads/2023/07/ghosts%20of%20the%20deep_simmumah%20encounter_ghost%20symbol_destiny%202_fanbyte.jpg","https://kboosting.com/media/images/guide/84/destiny-2-warlord-s-ruin-rathil-taken-totem.jpg","https://skycoach.gg/storage/uploads/products/description/product_656acb20eb84d.png","https://estnn.com/app/uploads/2023/12/Destiny-2-Hefnd-3.webp","https://cdn.mos.cms.futurecdn.net/TPJYPBewTrCaqnD8YhR6fK-970-80.jpg","https://shacknews-www.s3.amazonaws.com/assets/editorial/2024/10/destiny-2-vespers-host-raneiks-unified-servitor-numbers.jpg","https://staticg.sportskeeda.com/editor/2024/10/3e402-17290612991813-1920.jpg","https://staticg.sportskeeda.com/editor/2025/02/2b0aa-17389635223982-1920.jpg","https://static.deltiasgaming.com/2025/02/Destiny-2-Sundered-Doctrine-How-To-Complete-Second-Encounter-and-Defeat-Zoetic-Lockset.jpg","https://static.deltiasgaming.com/2025/02/Destiny-2-Sundered-Doctrine-How-To-Complete-Boss-Encounter-and-Defeat-Kerrev-the-Erased-768x432.jpg","https://totalapexgaming.com/wp-content/uploads/2025/12/Harvester-Ship-1_11zon.webp","https://shacknews-www.s3.amazonaws.com/assets/editorial/2025/12/destiny-2-equilibrium-second-encounter-floor-drop.jpg","https://shacknews-www.s3.amazonaws.com/assets/editorial/2025/12/destiny-2-equilibrium-final-encounter-dredgen-sere.jpg"]);
@@ -359,7 +360,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
-    const siteOrigin = env.SITE_ORIGIN || "";
+    const allowedOrigins = new Set([env.SITE_ORIGIN, "https://vigie-destiny2.coppergrackle4.chatgpt.site"]
+      .flatMap(value => String(value || "").split(","))
+      .map(value => value.trim())
+      .filter(Boolean));
+    let refererOrigin = "";
+    try { refererOrigin = new URL(request.headers.get("Referer") || "").origin; } catch {}
+    const siteOrigin = allowedOrigins.has(origin) ? origin
+      : allowedOrigins.has(refererOrigin) ? refererOrigin
+      : "";
     if (url.pathname === "/image") return proxyDungeonImage(request, url, siteOrigin);
     if (url.pathname === "/destiny-icon") return proxyBungieIcon(request, url, siteOrigin);
     if (url.pathname.startsWith("/guides/images/") && request.method === "OPTIONS") {
@@ -397,7 +406,7 @@ export default {
       try { return await handleSharedGuides(request, env, siteOrigin); }
       catch (_) { return fail("Erreur lors de la lecture ou de la publication du guide partagé", 502, siteOrigin); }
     }
-    if (!env.BUNGIE_API_KEY || !env.BUNGIE_CLIENT_ID) return fail("Secrets Bungie non configurés", 503, siteOrigin);
+    if (!env.BUNGIE_API_KEY) return fail("La clé API Bungie n’est pas configurée", 503, siteOrigin);
 
     try {
       if (url.pathname === "/oauth/token" && request.method === "POST") {
@@ -406,7 +415,7 @@ export default {
         const form = new URLSearchParams({
           grant_type: "authorization_code",
           code,
-          client_id: env.BUNGIE_CLIENT_ID,
+          client_id: BUNGIE_CLIENT_ID,
           redirect_uri: redirectUri
         });
         const response = await fetch(`${API}/App/OAuth/Token/`, {
@@ -446,4 +455,5 @@ export default {
     }
   }
 };
+
 
