@@ -1728,7 +1728,7 @@
         const objet = source.objet;
         if (!objet.itemInstanceId || vus.has(String(objet.itemInstanceId))) continue;
         const definition = definitions[objet.itemHash];
-        const bucket = Number(definition && definition.inventory && definition.inventory.bucketTypeHash) || 0;
+        const bucket = Number(definition && definition.inventory && definition.inventory.bucketTypeHash) || Number(objet.bucketHash) || 0;
         const emplacementArmure = ARMURES.find(function (slot) { return slot.bucket === bucket; });
         const emplacementArme = ARMES.find(function (slot) { return slot.bucket === bucket; });
         const emplacementDoctrine = bucket === BUCKET_DOCTRINE ? { nom: "Doctrine" } : null;
