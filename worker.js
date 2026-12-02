@@ -423,9 +423,22 @@ export default {
           headers: { "content-type": "application/x-www-form-urlencoded", "X-API-Key": env.BUNGIE_API_KEY },
           body: form
         });
-        const result = await response.json();
+        const responseText = await response.text();
+        let result = {};
+        try { result = JSON.parse(responseText); } catch {}
         if (!response.ok || !result.access_token) {
-          return fail("Bungie a refusé la connexion. Vérifie la redirection et le client OAuth.", 401, siteOrigin);
+          const reason = [
+            result.error,
+            result.error_description || result.Message || result.ErrorStatus,
+            result.ErrorCode ? `code Bungie ${result.ErrorCode}` : ""
+          ].filter(Boolean).join(" — ").slice(0, 280) || `HTTP ${response.status}`;
+          console.error("bungie_oauth_token_exchange_failed", {
+            status: response.status,
+            error: result.error || null,
+            errorCode: result.ErrorCode || null,
+            errorStatus: result.ErrorStatus || null
+          });
+          return fail(`Échec de l’échange OAuth Bungie (${reason}). Vérifie l’URL de retour exacte, que la clé API appartient au client 56963 et que le type client est Public.`, 401, siteOrigin);
         }
         return reply({ access_token: result.access_token, expires_in: result.expires_in, membership_id: result.membership_id }, 200, siteOrigin);
       }
