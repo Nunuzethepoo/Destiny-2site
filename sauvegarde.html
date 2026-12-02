@@ -56,19 +56,51 @@
   <p class="backup-footer">Pour transférer tes données : ouvre cette page sur l’ancien site, télécharge une sauvegarde, puis ouvre la même page sur le nouvel hébergement et importe ce fichier. <a href="oauth.html">Reconnecter Bungie</a> · <a href="index.html">Accueil</a></p>
   <script>
     (() => {
-      const allowedKeys = new Set(["setsArmures", "vigieBuildsPartagesV1", "vigieDonjonSelection", "vigieWorkerUrl"]);
+      const allowedKeys = new Set(["setsArmures", "vigieBuildsPartagesV1", "vigieDonjonSelection"]);
       const fileInput = document.getElementById("backupFile");
       const preview = document.getElementById("backupPreview");
       const status = document.getElementById("backupStatus");
       const importButton = document.getElementById("importBackup");
       let pending = null;
+      function record(value) { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }
+      function validItem(item) {
+        if (!record(item)) return false;
+        const named = typeof item.nom === "string" || typeof item.name === "string";
+        const identified = [item.idInstance, item.itemInstanceId].some(function (value) {
+          return (typeof value === "string" && value.length > 0 && value.length <= 40) || (typeof value === "number" && Number.isFinite(value) && value > 0);
+        }) || [item.hash, item.itemHash, item.bucketHash].some(function (value) { return Number.isFinite(Number(value)) && Number(value) > 0; });
+        if (!named || !identified) return false;
+        if (item.mods !== undefined && (!Array.isArray(item.mods) || item.mods.length > 12 || !item.mods.every(function (mod) {
+          return record(mod) && (mod.socketIndex === undefined || Number.isInteger(Number(mod.socketIndex)) && Number(mod.socketIndex) >= 0) &&
+            (mod.plugItemHash === undefined || Number.isFinite(Number(mod.plugItemHash)) && Number(mod.plugItemHash) > 0);
+        }))) return false;
+        return true;
+      }
+      function validSet(set) {
+        if (!record(set) || typeof (set.nom || set.name) !== "string" || !(set.nom || set.name).trim()) return false;
+        if (set.pieces !== undefined && (!Array.isArray(set.pieces) || set.pieces.length > 8 || !set.pieces.every(validItem))) return false;
+        if (set.armes !== undefined && (!Array.isArray(set.armes) || set.armes.length > 6 || !set.armes.every(validItem))) return false;
+        if (!Array.isArray(set.pieces) && !Array.isArray(set.armes)) return false;
+        if (!(set.pieces || []).length && !(set.armes || []).length) return false;
+        if (set.stats !== undefined && !Array.isArray(set.stats) && !record(set.stats)) return false;
+        if (set.doctrine !== undefined && set.doctrine !== null && !record(set.doctrine)) return false;
+        if (set.artefact !== undefined && set.artefact !== null && !record(set.artefact)) return false;
+        if (set.bonus !== undefined && set.bonus !== null && !record(set.bonus)) return false;
+        if (set.sourceGameLoadout !== undefined && (!record(set.sourceGameLoadout) || !Array.isArray(set.sourceGameLoadout.items))) return false;
+        return true;
+      }
+      function validSharedBuild(item) {
+        if (!record(item) || typeof item.id !== "string" || !record(item.build)) return false;
+        const build = item.build;
+        return build.v === 1 && typeof build.name === "string" && Array.isArray(build.armor) && build.armor.length <= 8 &&
+          build.armor.every(function (piece) { return record(piece) && typeof piece.name === "string" && typeof piece.slot === "string"; }) &&
+          Array.isArray(build.weapons) && build.weapons.length <= 6 &&
+          build.weapons.every(function (weapon) { return record(weapon) && typeof weapon.name === "string" && typeof weapon.slot === "string"; });
+      }
       function valid(key, value) {
-        if (key === "setsArmures" || key === "vigieBuildsPartagesV1") return Array.isArray(value);
-        if (key === "vigieDonjonSelection") return value && typeof value === "object" && !Array.isArray(value);
-        if (key === "vigieWorkerUrl") {
-          try { const url = new URL(value); return url.protocol === "https:" && /^([a-z0-9-]+)\.([a-z0-9-]+)\.workers\.dev$/i.test(url.hostname); }
-          catch (_) { return false; }
-        }
+        if (key === "setsArmures") return Array.isArray(value) && value.length <= 200 && value.every(validSet);
+        if (key === "vigieBuildsPartagesV1") return Array.isArray(value) && value.length <= 200 && value.every(validSharedBuild);
+        if (key === "vigieDonjonSelection") return record(value);
         return false;
       }
       function readUserData() {
@@ -106,7 +138,11 @@
           const parsed = JSON.parse(await file.text());
           if (!parsed || parsed.format !== "vigie-backup" || parsed.version !== 1 || !parsed.data || typeof parsed.data !== "object") throw new Error("Ce fichier n’est pas une sauvegarde VIGIE reconnue.");
           const data = {};
-          for (const [key, value] of Object.entries(parsed.data)) if (allowedKeys.has(key) && valid(key, value)) data[key] = value;
+          for (const [key, value] of Object.entries(parsed.data)) {
+            if (!allowedKeys.has(key)) continue;
+            if (!valid(key, value)) throw new Error("Les données « " + key + " » sont mal formées. Aucune donnée n’a été importée.");
+            data[key] = value;
+          }
           if (!Object.keys(data).length) throw new Error("Aucune donnée VIGIE valide n’a été trouvée dans ce fichier.");
           pending = data;
           const builds = (data.setsArmures || []).length;
@@ -120,7 +156,15 @@
         if (!pending) return;
         if (!confirm("Importer cette sauvegarde ? Les builds et partages portant les mêmes catégories seront remplacés sur ce site.")) return;
         try {
-          for (const [key, value] of Object.entries(pending)) localStorage.setItem(key, key === "vigieWorkerUrl" ? value : JSON.stringify(value));
+          const snapshot = Object.fromEntries(Object.keys(pending).map(function (key) { return [key, localStorage.getItem(key)]; }));
+          try {
+            for (const [key, value] of Object.entries(pending)) localStorage.setItem(key, JSON.stringify(value));
+          } catch (writeError) {
+            for (const [key, value] of Object.entries(snapshot)) {
+              try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (_) {}
+            }
+            throw writeError;
+          }
           status.textContent = "Import terminé. Recharge la page ou reconnecte Bungie pour retrouver tes données.";
           importButton.disabled = true; pending = null;
         } catch (error) { status.textContent = "L’espace de stockage du navigateur est insuffisant : " + error.message; }
