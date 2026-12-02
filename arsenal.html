@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Arsenal du Gardien — VIGIE</title>
-  <link rel="stylesheet" href="vigie.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="vigie.css?v=audit-20261202-1">
   <script src="vigie-shell.js" defer></script>
   <style>
     .arsenal-intro{max-width:760px;color:var(--muted);line-height:1.65}
@@ -60,9 +62,9 @@
   <section id="objets" aria-live="polite"></section>
   <p><a href="generateur.html">Ouvrir le générateur de builds</a> · <a href="equiper.html">Équiper un build</a></p>
 
-  <script src="bungie-api.js"></script>
+  <script src="bungie-api.js?v=audit-session-1"></script>
   <script>
-    const jeton = sessionStorage.getItem("jeton");
+    const jeton = VIGIE_BUNGIE.session().token;
     const statut = document.getElementById("statut");
     const zoneGardiens = document.getElementById("personnages");
     const zoneObjets = document.getElementById("objets");
@@ -568,3 +570,4 @@
   </script>
 </body>
 </html>
+
