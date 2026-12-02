@@ -123,12 +123,23 @@
 
     <footer class="home-footer"><span>VIGIE est un projet indépendant, non affilié à Bungie.</span><span>Les données de compte sont lues via l’API Bungie. <a href="oauth.html">Gérer la connexion</a></span></footer>
   </div>
+  <script src="bungie-api.js?v=audit-session-1"></script>
   <script>
     (() => {
       const status = document.getElementById("home-status");
-      const connected = Boolean(sessionStorage.getItem("jeton"));
+      const connected = VIGIE_BUNGIE.isSessionActive();
+      const createBuild = document.querySelector('.home-button[href="generateur.html"]');
       status.textContent = connected ? "Session Bungie active dans cet onglet" : "Connecte-toi à Bungie pour charger tes données";
       if (connected) status.classList.add("is-connected");
+      else if (createBuild) {
+        createBuild.href = "oauth.html?return=generateur.html";
+        createBuild.textContent = "Connecter Bungie pour créer un build";
+      }
+      window.addEventListener("vigie:session-expired", () => {
+        status.classList.remove("is-connected");
+        status.textContent = "Ta session Bungie a expiré. Reconnecte-toi pour charger tes données.";
+        if (createBuild) createBuild.href = "oauth.html?return=generateur.html";
+      });
     })();
   </script>
 </body>
