@@ -4,15 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Collection d’armes — VIGIE</title>
-  <link rel="stylesheet" href="vigie.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="vigie.css?v=audit-20261202-1">
   <script src="vigie-shell.js" defer></script>
   <style>
     .collection-intro{max-width:790px;color:var(--muted);line-height:1.65}
-    .collection-tools{display:grid;grid-template-columns:minmax(220px,1.25fr) minmax(140px,.8fr) minmax(150px,.85fr) minmax(140px,.7fr) minmax(170px,1fr) auto;gap:12px;align-items:end;padding:16px;margin:18px 0;border:1px solid var(--line);border-radius:4px;background:linear-gradient(145deg,#141d27,#10161e)}
-    .collection-tools label{display:grid;gap:6px;color:#aeb9c5;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-    .collection-toggle{display:flex!important;align-items:center;gap:9px;min-height:39px;padding:0 8px;text-transform:none!important;letter-spacing:0!important;font-size:11px!important}
+    .collection-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:end;padding:16px;margin:18px 0;border:1px solid var(--line);border-radius:4px;background:linear-gradient(145deg,#141d27,#10161e)}
+    .collection-tools label{display:grid;min-width:0;gap:6px;color:#c0cad3;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+    .collection-tools input,.collection-tools select{width:100%;min-width:0}
+    .collection-toggle{display:flex!important;align-items:center;gap:9px;min-width:0;min-height:44px;padding:0 8px;text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
     .collection-toggle input{accent-color:var(--gold)}
-    .collection-status{min-height:18px;color:var(--muted);font-size:11px}
+    .collection-status{min-height:20px;color:var(--muted);font-size:14px}
     .collection-count{margin:0 0 8px;color:var(--gold);font:600 16px 'Barlow Condensed';letter-spacing:.6px;text-transform:uppercase}
     #collectionResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:11px;margin:12px 0 18px}
     .weapon-card{display:grid;grid-template-columns:64px 1fr;gap:12px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:4px;background:linear-gradient(145deg,#141d27,#10161e)}
@@ -20,22 +23,22 @@
     .weapon-copy{min-width:0}
     .weapon-title{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
     .weapon-title h2{margin:0;color:#edf0f3;font:700 16px/1.15 'Barlow Condensed';letter-spacing:.35px;text-transform:none;overflow-wrap:anywhere}
-    .weapon-meta{margin-top:5px;color:#96a5b4;font-size:10px;line-height:1.4}
-    .weapon-badge{flex:none;padding:4px 6px;border:1px solid #8bd8dc55;border-radius:2px;color:var(--cyan);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+    .weapon-meta{margin-top:5px;color:#b5c0ca;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+    .weapon-badge{flex:none;padding:4px 6px;border:1px solid #8bd8dc55;border-radius:2px;color:var(--cyan);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
     .weapon-badge.exotic{border-color:#d5a6ff66;color:#d5a6ff}
     .roll-line{margin-top:10px;padding-top:9px;border-top:1px solid #ffffff12}
-    .roll-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;color:var(--gold);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+    .roll-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;color:var(--gold);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
     .roll-tier{color:#d9e4c5}
     .perk-columns{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-    .perk-column{padding:6px 7px;border:1px solid #ffffff12;border-radius:2px;background:#090f15;color:#d9e1e8;font-size:10px;line-height:1.45}
-    .perk-column b{display:block;margin-bottom:3px;color:#8996a3;font-size:8px;text-transform:uppercase;letter-spacing:.06em}
-    .roll-notes{margin:8px 0 0;color:#aab7c4;font-size:10px;line-height:1.5}
-    .roll-more{margin-top:7px;color:#95a4b2;font-size:10px}
-    .weapon-empty{grid-column:1/-1;padding:22px;border:1px dashed #344251;border-radius:3px;color:var(--muted);text-align:center;font-size:12px;line-height:1.65}
+    .perk-column{padding:8px 9px;border:1px solid #ffffff12;border-radius:2px;background:#090f15;color:#e0e6eb;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+    .perk-column b{display:block;margin-bottom:3px;color:#a6b1bc;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    .roll-notes{margin:8px 0 0;color:#bdc7d0;font-size:13px;line-height:1.55}
+    .roll-more{margin-top:7px;color:#b3bec8;font-size:13px;line-height:1.5}
+    .roll-warning{margin:8px 0 0;padding:8px;border-left:2px solid var(--gold);background:#e6bb720a;color:#e1d5bc;font-size:13px;line-height:1.5}
+    .weapon-empty{grid-column:1/-1;padding:22px;border:1px dashed #344251;border-radius:3px;color:var(--muted);text-align:center;font-size:14px;line-height:1.65}
     #loadMore{display:block;margin:12px auto 28px}
-    .source-note{margin:14px 0 28px;color:#83909e;font-size:10px;line-height:1.6}
-    @media(max-width:900px){.collection-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-tools label:first-child{grid-column:1/-1}}
-    @media(max-width:700px){.collection-tools{grid-template-columns:1fr 1fr}.collection-tools label:first-child{grid-column:1/-1}.collection-toggle{grid-column:1/-1}.weapon-card{grid-template-columns:52px 1fr}.weapon-art{width:52px;height:52px}}
+    .source-note{margin:14px 0 28px;color:#a8b4bf;font-size:13px;line-height:1.6}
+    @media(max-width:700px){.collection-tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.collection-toggle{grid-column:1/-1}.weapon-card{grid-template-columns:52px 1fr}.weapon-art{width:52px;height:52px}}
     @media(max-width:420px){.collection-tools{grid-template-columns:1fr}.collection-tools label:first-child,.collection-toggle{grid-column:auto}#collectionResults{grid-template-columns:1fr}}
   </style>
 </head>
@@ -55,7 +58,8 @@
   <section id="collectionResults" aria-live="polite"></section>
   <button id="loadMore" type="button" hidden>Afficher plus d’armes</button>
   <p class="source-note">Les noms des armes, les types et les perks utilisent les définitions françaises de Bungie lorsqu’elles existent. Les rolls PvE et certaines notes viennent de <a href="https://docs.google.com/spreadsheets/d/1JM-0SlxVDAi-C6rGVlLxa-J1WGewEeL8Qvq4htWZHhY/edit" target="_blank" rel="noreferrer">The Aegis Destiny 2 Shopping List</a>, une liste communautaire non officielle ; ses notes éditoriales peuvent rester en anglais. <a href="https://github.com/DestinyItemManager/DIM/wiki/Wish-Lists" target="_blank" rel="noreferrer">En savoir plus sur les listes communautaires</a>.</p>
-  <script src="bungie-api.js"></script>
-  <script src="collection.js?v=godroll-doctrine-1"></script>
+  <script src="bungie-api.js?v=audit-session-1"></script>
+  <script src="collection.js?v=audit-versions-1"></script>
 </body>
 </html>
+
