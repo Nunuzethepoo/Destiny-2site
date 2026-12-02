@@ -8,7 +8,7 @@
   <title>Sauvegarde et transfert — VIGIE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="vigie.css?v=20261202-performance">
+  <link rel="stylesheet" href="vigie.css?v=audit-20261202-1">
   <script src="vigie-shell.js?v=20261202-performance" defer></script>
   <style>
     .backup-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}
@@ -84,9 +84,14 @@
         if (!(set.pieces || []).length && !(set.armes || []).length) return false;
         if (set.stats !== undefined && !Array.isArray(set.stats) && !record(set.stats)) return false;
         if (set.doctrine !== undefined && set.doctrine !== null && !record(set.doctrine)) return false;
+        if (set.doctrine && set.doctrine.aptitudes !== undefined && (!Array.isArray(set.doctrine.aptitudes) || !set.doctrine.aptitudes.every(record))) return false;
+        if (set.doctrine && set.doctrine.plugs !== undefined && (!Array.isArray(set.doctrine.plugs) || !set.doctrine.plugs.every(record))) return false;
         if (set.artefact !== undefined && set.artefact !== null && !record(set.artefact)) return false;
+        if (set.artefact && ["perks", "perksSelectionnes"].some(function (key) { return set.artefact[key] !== undefined && (!Array.isArray(set.artefact[key]) || set.artefact[key].length > 32 || !set.artefact[key].every(record)); })) return false;
+        if (set.artefact && set.artefact.selectedHashes !== undefined && set.artefact.selectedHashes !== null && (!Array.isArray(set.artefact.selectedHashes) || set.artefact.selectedHashes.length > 32 || !set.artefact.selectedHashes.every(function (hash) { return typeof hash === "string" && /^\d+$/.test(hash) || typeof hash === "number" && Number.isFinite(hash) && hash > 0; }))) return false;
         if (set.bonus !== undefined && set.bonus !== null && !record(set.bonus)) return false;
-        if (set.sourceGameLoadout !== undefined && (!record(set.sourceGameLoadout) || !Array.isArray(set.sourceGameLoadout.items))) return false;
+        if (set.bonus && set.bonus.perkNames !== undefined && (!Array.isArray(set.bonus.perkNames) || !set.bonus.perkNames.every(function (name) { return typeof name === "string"; }))) return false;
+        if (set.sourceGameLoadout !== undefined && (!record(set.sourceGameLoadout) || !Array.isArray(set.sourceGameLoadout.items) || !set.sourceGameLoadout.items.every(record))) return false;
         return true;
       }
       function validSharedBuild(item) {
@@ -105,20 +110,22 @@
       }
       function readUserData() {
         const data = {};
+        const malformedes = [];
         for (const key of allowedKeys) {
           const raw = localStorage.getItem(key);
           if (raw === null) continue;
-          if (key === "vigieWorkerUrl") data[key] = raw;
-          else {
-            try { const value = JSON.parse(raw); if (valid(key, value)) data[key] = value; }
-            catch (_) {}
-          }
+          try {
+            const value = JSON.parse(raw);
+            if (valid(key, value)) data[key] = value;
+            else malformedes.push(key);
+          } catch (_) { malformedes.push(key); }
         }
-        return data;
+        return { data: data, malformedes: malformedes };
       }
       document.getElementById("exportBackup").addEventListener("click", () => {
         try {
-          const backup = { format: "vigie-backup", version: 1, createdAt: new Date().toISOString(), data: readUserData() };
+          const lecture = readUserData();
+          const backup = { format: "vigie-backup", version: 1, createdAt: new Date().toISOString(), data: lecture.data };
           const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
@@ -126,7 +133,7 @@
           link.download = "vigie-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
           document.body.appendChild(link); link.click(); link.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          status.textContent = "Sauvegarde téléchargée. Elle contient " + (backup.data.setsArmures || []).length + " build(s) et " + (backup.data.vigieBuildsPartagesV1 || []).length + " build(s) partagé(s).";
+          status.textContent = "Sauvegarde téléchargée. Elle contient " + (backup.data.setsArmures || []).length + " build(s) et " + (backup.data.vigieBuildsPartagesV1 || []).length + " build(s) partagé(s)." + (lecture.malformedes.length ? " Certaines données mal formées n’ont pas été exportées : " + lecture.malformedes.join(", ") + ". Elles restent dans le navigateur." : "");
         } catch (error) { status.textContent = "Impossible de créer la sauvegarde : " + error.message; }
       });
       fileInput.addEventListener("change", async () => {
