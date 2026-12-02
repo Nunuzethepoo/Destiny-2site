@@ -3,9 +3,14 @@
     { label: "Builds", links: [["generateur.html", "Générateur de builds"]] },
     { label: "Équipement", links: [["arsenal.html", "Personnages & arsenal"], ["collection.html", "Collection d’armes"], ["equiper.html", "Équiper"]] },
     { label: "Activités", links: [["testeur.html", "Testeur de limite"], ["raids.html", "Guides de raids"], ["donjons.html", "Guides de donjons"], ["rapports.html#raid", "Raid Report"], ["rapports.html#donjon", "Donjon Report"]] },
-    { label: "Communauté", links: [["partager.html", "Partager un build"], ["clan.html", "Clan"]] }
+    { label: "Communauté", links: [["partager.html", "Partager un build"], ["clan.html", "Clan"]] },
+    { label: "Compte", links: [["sauvegarde.html", "Sauvegarde et transfert"]] }
   ];
   const current = location.pathname.split("/").pop() || "index.html";
+  const skip = document.createElement("a");
+  skip.className = "skip-link";
+  skip.href = "#main-content";
+  skip.textContent = "Aller au contenu";
   const header = document.createElement("header");
   header.className = "vigie-topbar";
   const brand = document.createElement("a");
@@ -69,9 +74,10 @@
   }));
   const main = document.createElement("main");
   main.className = "page";
+  main.id = "main-content";
   const scripts = Array.from(document.body.children).filter((node) => node.tagName === "SCRIPT");
   Array.from(document.body.childNodes).forEach((node) => {
     if (!(node.nodeType === Node.ELEMENT_NODE && node.tagName === "SCRIPT")) main.appendChild(node);
   });
-  document.body.replaceChildren(header, main, ...scripts);
+  document.body.replaceChildren(skip, header, main, ...scripts);
 })();
