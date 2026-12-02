@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d12">
+  <meta name="description" content="Sauvegarde et transfert des builds VIGIE entre navigateurs ou hébergements.">
+  <title>Sauvegarde et transfert — VIGIE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="vigie.css?v=20261202-performance">
+  <script src="vigie-shell.js?v=20261202-performance" defer></script>
+  <style>
+    .backup-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}
+    .backup-intro .home-kicker{display:flex;align-items:center;gap:10px;margin:0 0 8px;color:var(--gold);font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+    .backup-intro .home-kicker:before{content:"";width:28px;height:1px;background:var(--gold)}
+    .backup-card{padding:clamp(18px,3vw,26px);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:4px;background:linear-gradient(145deg,#141d27,#0d131a);box-shadow:0 12px 32px #0003}
+    .backup-card h2{margin:0 0 8px;color:var(--white)}
+    .backup-card p,.backup-help{color:#bdc8d2;font-size:15px;line-height:1.7}
+    .backup-card button{margin-top:8px}
+    .backup-file{display:inline-flex;align-items:center;min-height:42px;padding:10px 15px;margin-top:8px;border:1px solid #e6bb7270;border-radius:3px;background:#e6bb7212;color:var(--gold);font-size:13px;font-weight:700;cursor:pointer}
+    .backup-file:hover{background:#e6bb7225}
+    #backupFile{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+    #backupFile:focus-visible+.backup-file{outline:2px solid var(--gold);outline-offset:3px}
+    .backup-status{min-height:32px;margin:14px 0;padding:10px 12px;border-left:3px solid var(--cyan);background:#8bd8dc0b;color:#bce3e4;font-size:14px;line-height:1.6}
+    .backup-preview{display:none;margin-top:12px;padding:12px;border:1px solid #ffffff20;background:#090e13;color:#d4dde5;font-size:14px;line-height:1.6}
+    .backup-preview.is-visible{display:block}
+    .backup-warning{padding:14px;border:1px solid #d5a74855;background:#d5a7480b;color:#ead6aa;font-size:14px;line-height:1.7}
+    .backup-footer{margin:20px 0;color:var(--muted);font-size:13px;line-height:1.7}
+    @media(max-width:700px){.backup-layout{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <section class="backup-intro">
+    <p class="home-kicker">VIGIE · COMPTE</p>
+    <h1>Sauvegarde et transfert</h1>
+    <p>Les builds et les partages enregistrés restent dans le stockage local du navigateur. Cette page permet de les transférer vers le nouvel hébergement ou de garder une copie de secours.</p>
+  </section>
+  <div class="backup-layout">
+    <section class="backup-card" aria-labelledby="export-title">
+      <h2 id="export-title">Créer une sauvegarde</h2>
+      <p>Télécharge tes builds VIGIE et tes préférences dans un fichier JSON que tu gardes sur ton appareil.</p>
+      <button id="exportBackup" type="button">Télécharger ma sauvegarde</button>
+    </section>
+    <section class="backup-card" aria-labelledby="import-title">
+      <h2 id="import-title">Importer une sauvegarde</h2>
+      <p>Choisis le fichier téléchargé depuis l’ancien site. VIGIE affichera son contenu avant de remplacer les données correspondantes.</p>
+      <input id="backupFile" type="file" accept="application/json,.json">
+      <label class="backup-file" for="backupFile">Choisir un fichier JSON</label>
+      <div id="backupPreview" class="backup-preview" aria-live="polite"></div>
+      <button id="importBackup" type="button" disabled>Importer les données</button>
+    </section>
+  </div>
+  <p id="backupStatus" class="backup-status" role="status" aria-live="polite">La sauvegarde n’inclut pas ta session Bungie. Tu devras reconnecter ton compte sur ce site.</p>
+  <p class="backup-warning"><strong>Garde ce fichier privé.</strong> Il contient les équipements et les identifiants de tes builds. Il n’inclut ni jeton de connexion, ni clé API Bungie.</p>
+  <p class="backup-footer">Pour transférer tes données : ouvre cette page sur l’ancien site, télécharge une sauvegarde, puis ouvre la même page sur le nouvel hébergement et importe ce fichier. <a href="oauth.html">Reconnecter Bungie</a> · <a href="index.html">Accueil</a></p>
+  <script>
+    (() => {
+      const allowedKeys = new Set(["setsArmures", "vigieBuildsPartagesV1", "vigieDonjonSelection", "vigieWorkerUrl"]);
+      const fileInput = document.getElementById("backupFile");
+      const preview = document.getElementById("backupPreview");
+      const status = document.getElementById("backupStatus");
+      const importButton = document.getElementById("importBackup");
+      let pending = null;
+      function valid(key, value) {
+        if (key === "setsArmures" || key === "vigieBuildsPartagesV1") return Array.isArray(value);
+        if (key === "vigieDonjonSelection") return value && typeof value === "object" && !Array.isArray(value);
+        if (key === "vigieWorkerUrl") {
+          try { const url = new URL(value); return url.protocol === "https:" && /^([a-z0-9-]+)\.([a-z0-9-]+)\.workers\.dev$/i.test(url.hostname); }
+          catch (_) { return false; }
+        }
+        return false;
+      }
+      function readUserData() {
+        const data = {};
+        for (const key of allowedKeys) {
+          const raw = localStorage.getItem(key);
+          if (raw === null) continue;
+          if (key === "vigieWorkerUrl") data[key] = raw;
+          else {
+            try { const value = JSON.parse(raw); if (valid(key, value)) data[key] = value; }
+            catch (_) {}
+          }
+        }
+        return data;
+      }
+      document.getElementById("exportBackup").addEventListener("click", () => {
+        try {
+          const backup = { format: "vigie-backup", version: 1, createdAt: new Date().toISOString(), data: readUserData() };
+          const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "vigie-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
+          document.body.appendChild(link); link.click(); link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          status.textContent = "Sauvegarde téléchargée. Elle contient " + (backup.data.setsArmures || []).length + " build(s) et " + (backup.data.vigieBuildsPartagesV1 || []).length + " build(s) partagé(s).";
+        } catch (error) { status.textContent = "Impossible de créer la sauvegarde : " + error.message; }
+      });
+      fileInput.addEventListener("change", async () => {
+        pending = null; importButton.disabled = true; preview.classList.remove("is-visible");
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        try {
+          if (file.size > 10 * 1024 * 1024) throw new Error("Le fichier dépasse 10 Mo.");
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || parsed.format !== "vigie-backup" || parsed.version !== 1 || !parsed.data || typeof parsed.data !== "object") throw new Error("Ce fichier n’est pas une sauvegarde VIGIE reconnue.");
+          const data = {};
+          for (const [key, value] of Object.entries(parsed.data)) if (allowedKeys.has(key) && valid(key, value)) data[key] = value;
+          if (!Object.keys(data).length) throw new Error("Aucune donnée VIGIE valide n’a été trouvée dans ce fichier.");
+          pending = data;
+          const builds = (data.setsArmures || []).length;
+          const shares = (data.vigieBuildsPartagesV1 || []).length;
+          preview.textContent = "Fichier valide : " + builds + " build(s), " + shares + " build(s) partagé(s) et préférences enregistrées. L’import remplacera uniquement ces données.";
+          preview.classList.add("is-visible"); importButton.disabled = false;
+          status.textContent = "Vérifie le contenu ci-dessus avant l’import.";
+        } catch (error) { status.textContent = "Import impossible : " + error.message; }
+      });
+      importButton.addEventListener("click", () => {
+        if (!pending) return;
+        if (!confirm("Importer cette sauvegarde ? Les builds et partages portant les mêmes catégories seront remplacés sur ce site.")) return;
+        try {
+          for (const [key, value] of Object.entries(pending)) localStorage.setItem(key, key === "vigieWorkerUrl" ? value : JSON.stringify(value));
+          status.textContent = "Import terminé. Recharge la page ou reconnecte Bungie pour retrouver tes données.";
+          importButton.disabled = true; pending = null;
+        } catch (error) { status.textContent = "L’espace de stockage du navigateur est insuffisant : " + error.message; }
+      });
+    })();
+  </script>
+</body>
+</html>
+
